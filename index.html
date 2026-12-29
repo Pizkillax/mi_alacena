@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Mi Alacena</title>
-    <meta id="versionAlacena" name="mi-alacena-version" content="13.5.2">
+    <meta id="versionAlacena" name="mi-alacena-version" content="13.5.3">
 
     <style>
         *{box-sizing:border-box}
@@ -1705,7 +1705,73 @@ async function copiarDiagnosticoVoz1352(){
     catch(e){campo.focus();campo.select();estado.textContent="Selecciona Copiar en el menú del teléfono.";}
 }
 
-function vozPendiente1351(){return reconocimientoFecha!==null||reinicioVoz1351!==null;}
+// v13.5.3: ensayo de WebKit exclusivamente en iPhone/iPad.
+let avisoVoz1353=null;
+function esAppleMovilVoz1353(){
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent||"")||
+        (navigator.platform==="MacIntel"&&Number(navigator.maxTouchPoints)>1);
+}
+function puedeAvisarVoz1353(){
+    return esAppleMovilVoz1353()&&typeof window.SpeechSynthesisUtterance==="function"&&
+        typeof window.speechSynthesis?.speak==="function";
+}
+function quitarAvisoVoz1353(aviso){
+    if(avisoVoz1353!==aviso)return false;
+    avisoVoz1353=null;
+    clearTimeout(aviso.plazo);
+    return true;
+}
+function cancelarAvisoVoz1353(){
+    const aviso=avisoVoz1353;
+    if(!aviso||!quitarAvisoVoz1353(aviso))return;
+    registrarVoz1352("Aviso hablado: cancelar");
+    // Invalidar primero para que un callback tardío nunca active el micrófono.
+    try{window.speechSynthesis.cancel();}catch(e){registrarErrorVoz1352("Aviso hablado: error al cancelar",null,e);}
+}
+function prepararAvisoVoz1353(){
+    const estado=document.getElementById("estadoFecha");
+    const aviso={frase:null,plazo:null};
+    avisoVoz1353=aviso;
+    estado.textContent="Preparando micrófono… Escucha el aviso.";
+    document.getElementById("btnDictar135").textContent="🎙️ Repetir dictado";
+    document.getElementById("detenerVoz135").classList.remove("oculto");
+    function sigueEnFormulario(){
+        return !document.hidden&&!document.getElementById("nuevoProducto").classList.contains("oculto")&&!reconocimientoFecha;
+    }
+    function sinAviso(error){
+        registrarErrorVoz1352("Aviso hablado: error",null,error);
+        if(!quitarAvisoVoz1353(aviso)||!sigueEnFormulario())return;
+        // Si el sintetizador falla, conservar el dictado anterior como alternativa.
+        registrarVoz1352("Aviso hablado: usar dictado anterior");
+        iniciarDictado1351("sin-aviso");
+    }
+    try{
+        const frase=new window.SpeechSynthesisUtterance("Dime la fecha");
+        aviso.frase=frase;
+        frase.lang="es-ES";
+        frase.onstart=()=>registrarVoz1352("Aviso hablado: onstart");
+        frase.onend=()=>{
+            registrarVoz1352("Aviso hablado: onend");
+            if(!quitarAvisoVoz1353(aviso)||!sigueEnFormulario())return;
+            // Solo arrancar el reconocimiento después de terminar la frase.
+            iniciarDictado1351("aviso-completo");
+        };
+        frase.onerror=sinAviso;
+        aviso.plazo=setTimeout(()=>{
+            if(avisoVoz1353!==aviso)return;
+            registrarVoz1352("Aviso hablado: 10 segundos sin finalizar");
+            cancelarAvisoVoz1353();
+            if(sigueEnFormulario()){
+                estado.textContent="El aviso de voz no ha terminado. Puedes repetir o escribir la fecha.";
+                vozEnReposo1351();
+            }
+        },10000);
+        registrarVoz1352("Aviso hablado: speak()",null,"Dime la fecha");
+        window.speechSynthesis.speak(frase);
+    }catch(error){sinAviso(error);}
+}
+
+function vozPendiente1351(){return reconocimientoFecha!==null||reinicioVoz1351!==null||avisoVoz1353!==null;}
 function cancelarReinicioVoz1351(){
     if(reinicioVoz1351!==null) registrarVoz1352("Cancelar reinicio pendiente",reconocimientoFecha);
     if(reinicioVoz1351!==null){clearTimeout(reinicioVoz1351);reinicioVoz1351=null;}
@@ -1768,6 +1834,7 @@ function confirmarFinVoz1351(sesion){
 }
 function reiniciarVozFecha(){
     registrarVoz1352("Reiniciar interfaz de voz",reconocimientoFecha);
+    cancelarAvisoVoz1353();
     cancelarReinicioVoz1351();
     const sesion=reconocimientoFecha;
     if(sesion){sesion.repetir=false;sesion.oculta=true;solicitarCierreVoz1351(sesion);}
@@ -1778,6 +1845,7 @@ function reiniciarVozFecha(){
 }
 function cancelarDictado135(){
     registrarVoz1352("Pulsar Detener escucha",reconocimientoFecha);
+    cancelarAvisoVoz1353();
     cancelarReinicioVoz1351();
     const sesion=reconocimientoFecha;
     if(sesion){sesion.repetir=false;solicitarCierreVoz1351(sesion);}
@@ -1828,6 +1896,7 @@ function interpretarFechaVoz(texto){
 }
 function dictarFecha(){
     registrarVoz1352("Pulsar Dictar/Repetir fecha",reconocimientoFecha);
+    cancelarAvisoVoz1353();
     cancelarReinicioVoz1351();
     const sesion=reconocimientoFecha;
     if(sesion){
@@ -1843,14 +1912,19 @@ function dictarFecha(){
     }
     iniciarDictado1351();
 }
-function iniciarDictado1351(){
+function iniciarDictado1351(modoAviso1353=""){
     registrarVoz1352("Intentar iniciar dictado",reconocimientoFecha);
-    if(reconocimientoFecha) return;
+    if(reconocimientoFecha||avisoVoz1353) return;
     const box=document.getElementById("vozFechaBox"),estado=document.getElementById("estadoFecha"),detectada=document.getElementById("fechaDetectada");
     box.classList.remove("oculto");estado.textContent="";detectada.textContent="";
     const Motor=window.SpeechRecognition||window.webkitSpeechRecognition;
     registrarVoz1352("Motor disponible",null,window.SpeechRecognition?"SpeechRecognition":window.webkitSpeechRecognition?"webkitSpeechRecognition":"ninguno");
     if(!Motor){vozEnReposo1351();estado.textContent="Este navegador no permite el dictado directo. Introduce la fecha manualmente.";return;}
+    if(!modoAviso1353&&puedeAvisarVoz1353()){
+        prepararAvisoVoz1353();
+        return;
+    }
+    const avisoCompleto1353=modoAviso1353==="aviso-completo";
     let voz;
     try{voz=new Motor();voz.lang="es-ES";voz.continuous=false;voz.interimResults=false;try{voz.maxAlternatives=5;}catch(e){registrarErrorVoz1352("Configurar maxAlternatives: error",null,e);}}
     catch(e){registrarErrorVoz1352("Crear/configurar instancia: error",null,e);vozEnReposo1351();estado.textContent="No se pudo iniciar el dictado. Introduce la fecha manualmente.";return;}
@@ -1860,9 +1934,13 @@ function iniciarDictado1351(){
     registrarVoz1352("Nueva instancia creada",sesion);
     // Eventos observacionales que la lógica original no utiliza.
     for(const evento of ["start","audiostart","audioend","soundstart","soundend","speechstart","speechend","nomatch"]){
-        try{voz["on"+evento]=()=>registrarVoz1352("on"+evento,sesion);}catch(e){registrarErrorVoz1352("No se pudo observar on"+evento,sesion,e);}
+        try{voz["on"+evento]=()=>{
+            registrarVoz1352("on"+evento,sesion);
+            if(avisoCompleto1353&&evento==="audiostart"&&reconocimientoFecha===sesion&&sesion.acepta)
+                estado.textContent="Escuchando… Di la fecha.";
+        };}catch(e){registrarErrorVoz1352("No se pudo observar on"+evento,sesion,e);}
     }
-    estado.textContent="Escuchando… Di la fecha.";
+    estado.textContent=avisoCompleto1353?"Activando micrófono…":"Escuchando… Di la fecha.";
     document.getElementById("btnDictar135").textContent="🎙️ Repetir dictado";
     document.getElementById("detenerVoz135").classList.remove("oculto");
     voz.onresult=function(e){
@@ -1895,6 +1973,13 @@ function iniciarDictado1351(){
         const mensajes={"no-speech":"No se ha detectado voz. Puedes repetir.","not-allowed":"No hay permiso de micrófono. Introduce la fecha manualmente.","service-not-allowed":"El navegador no permite el dictado. Introduce la fecha manualmente.","audio-capture":"No se pudo acceder al micrófono.","network":"El servicio de dictado no está disponible. Puedes repetir o escribir la fecha."};
         estado.textContent=mensajes[e?.error]||"No se pudo completar el dictado. Puedes repetir o introducir la fecha manualmente.";
         vozEnReposo1351();
+        // En el ensayo iOS esperar end natural también tras error.
+        // El watchdog y Detener escucha conservan la opción de cierre de emergencia.
+        if(avisoCompleto1353){
+            sesion.acepta=false;
+            registrarVoz1352("Ensayo iOS: esperar onend tras error",sesion);
+            return;
+        }
         solicitarCierreVoz1351(sesion);
     };
     voz.onend=function(){registrarVoz1352("onend",sesion);confirmarFinVoz1351(sesion);};

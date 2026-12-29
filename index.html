@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Mi Alacena</title>
-    <meta id="versionAlacena" name="mi-alacena-version" content="13.2.1">
+    <meta id="versionAlacena" name="mi-alacena-version" content="13.3">
 
     <style>
         *{box-sizing:border-box}
@@ -391,6 +391,13 @@
             #principal #accionesInicio>button.acceso-inicio{padding:12px 9px;font-size:14px}
             #principal #accionesInicio .badge-inicio{font-size:10px}
         }
+        /* v13.3: solo diálogos nuevos */
+        #dialogCopia133,#dialogEditar133{max-height:calc(100% - 32px);overflow:auto}
+        .editar-lote-v133{border:1px solid #e3e1d8;border-radius:12px;padding:12px;margin:12px 0;display:grid;gap:8px}
+        .editar-lote-v133 .contador-unidades{justify-content:flex-start}
+        .editar-lote-v133 .boton-texto{justify-self:end}
+        .bloque-copia-v133{padding:14px 0;border-top:1px solid #e3e1d8;margin-top:12px}
+        .bloque-copia-v133 .grande{margin-top:8px}
     </style>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -645,6 +652,7 @@
             <button type="button" onclick="document.getElementById('dialogAjustesInicio').close();abrirGestionArmarios()"><svg class="icono-inicio" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9 10v3m6-3v3"/></svg><span>Gestionar armarios</span><svg class="icono-inicio" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
             <button type="button" onclick="document.getElementById('dialogAjustesInicio').close();buscarActualizacionAlacena()"><svg class="icono-inicio" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-13.6-5.7L4 8m0-4v4h4M4 13a8 8 0 0 0 13.6 5.7L20 16m0 4v-4h-4"/></svg><span>Buscar actualizaciones</span><svg class="icono-inicio" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         </div>
+        <button type="button" class="grande" onclick="abrirCopiaV133()">Copia de seguridad</button>
         <button type="button" class="grande secundario" onclick="document.getElementById('dialogAjustesInicio').close()">Cerrar</button>
     </dialog>
     <dialog id="dialogGestionArmarios">
@@ -658,6 +666,43 @@
         </div>
         <div id="listaGestionLoc"></div>
         <button type="button" class="grande secundario" onclick="document.getElementById('dialogGestionArmarios').close()">Cerrar</button>
+    </dialog>
+
+    <dialog id="dialogCopia133">
+        <h2>Copia de seguridad</h2>
+        <p class="sub">Guarda el inventario, las fotos, caducidades y compras en un archivo JSON. Puedes guardarlo en iCloud Drive desde Archivos.</p>
+        <button id="prepararCopia133" class="grande" type="button" onclick="prepararCopiaV133()">Crear copia completa</button>
+        <button id="guardarCopia133" class="grande secundario" type="button" disabled onclick="guardarArchivoCopiaV133(copiaPreparadaV133)">Guardar copia en Archivos</button>
+        <div class="bloque-copia-v133">
+            <h3>Restaurar una copia</h3>
+            <p class="compra-detalle">Elige un archivo de Mi Alacena. Podrás revisar su contenido antes de reemplazar los datos actuales.</p>
+            <input id="archivoCopia133" type="file" accept=".json,application/json" class="oculto" onchange="seleccionarCopiaV133(event)">
+            <button type="button" id="elegirCopia133" class="grande" onclick="document.getElementById('archivoCopia133').click()">Elegir archivo</button>
+            <div id="previaCopia133" class="oculto">
+                <p id="resumenCopia133" class="compra-detalle"></p>
+                <button type="button" id="guardarPrevia133" class="grande secundario" onclick="guardarArchivoCopiaV133(copiaPreviaV133,true)">Guardar copia de los datos actuales</button>
+                <button type="button" id="restaurarCopia133" class="grande" disabled onclick="restaurarCopiaV133()">Restaurar copia</button>
+            </div>
+        </div>
+        <p id="estadoCopia133" class="compra-detalle" role="status" aria-live="polite"></p>
+        <button type="button" class="grande secundario" id="cerrarCopia133" onclick="document.getElementById('dialogCopia133').close()">Cerrar</button>
+    </dialog>
+    <dialog id="dialogEditar133">
+        <h2>Editar producto</h2>
+        <p id="ubicacionEditar133" class="sub"></p>
+        <div class="campo"><label for="nombreEditar133">Nombre del producto</label><input id="nombreEditar133"></div>
+        <div class="campo"><label for="codigoEditar133">Código de barras</label><input id="codigoEditar133" inputmode="numeric" placeholder="Opcional" autocomplete="off"></div>
+        <p class="compra-detalle">Nombre y código se actualizan en todos los armarios de esta referencia.</p>
+        <strong>Lotes de este armario</strong>
+        <div id="lotesEditar133"></div>
+        <button type="button" id="anadirLoteEditar133" class="boton-texto" onclick="anadirLoteEdicionV133()">+ Añadir lote</button>
+        <div class="campo"><label for="fusionEditar133">Unificar con otro producto</label><select id="fusionEditar133"></select></div>
+        <p class="compra-detalle">Solo si son el mismo artículo. Se usará el nombre de la referencia elegida.</p>
+        <p id="errorEditar133" class="mensaje-error" role="status"></p>
+        <div class="acciones-dialogo">
+            <button type="button" id="cancelarEditar133" class="secundario" onclick="document.getElementById('dialogEditar133').close()">Cancelar</button>
+            <button type="button" id="guardarEditar133" onclick="guardarEdicionV133()">Guardar</button>
+        </div>
     </dialog>
 
     <dialog id="dialogStock">
@@ -1220,6 +1265,8 @@ function mostrarProductosLocalizacion(modo="armario"){
                 acciones.appendChild(mover);
             }
             acciones.appendChild(editar);
+            const ficha = botonCompra("Editar producto",event=>{event.stopPropagation();abrirEditarProductoV133(producto);},"boton-texto");
+            acciones.appendChild(ficha);
             fila.appendChild(acciones);
         }
 
@@ -2350,6 +2397,7 @@ async function fotoAutomaticaV131(clave,codigo,rev){
     return guardada?registro:null;
 }
 async function solicitarFotoGrupo(clave,codigo){
+    if(operacionV133)return fotosCacheV131.get(clave)||null;
     try{
         const rev=revisionFotoV131(clave);
         const foto=await leerFotoV131(clave);
@@ -2670,6 +2718,397 @@ function iniciarVersionAlacena(){
         if(!document.hidden&&!document.getElementById("principal").classList.contains("oculto"))actualizarBotonCompra();
     });
 }
+
+// v13.3 — Copia y restauración de los datos propios de la aplicación.
+const FORMATO_COPIA_V133=1;
+const CLAVES_COPIA_V133=["localizaciones","productos",CLAVE_ESTADO_COMPRA,"miAlacenaMostrarAgotadosV131"];
+let operacionV133=false;
+let copiaPreparadaV133=null, copiaImportadaV133=null, copiaPreviaV133=null;
+let copiaPreviaGuardadaV133=false;
+let edicionV133=null;
+const el133=id=>document.getElementById(id);
+const clonarV133=x=>JSON.parse(JSON.stringify(x));
+const objetoV133=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+const enteroV133=x=>Number.isSafeInteger(x)&&x>=0;
+const textoV133=x=>typeof x==="string";
+const claveValidaV133=x=>textoV133(x)&&/^(nombre:|ean:).+/.test(x);
+function fechaValidaV133(f){
+    if(f==="")return true;
+    if(!textoV133(f)||!/^\d{4}-\d{2}(-\d{2})?$/.test(f))return false;
+    const [y,m,d]=f.split("-").map(Number);
+    if(y<1||m<1||m>12)return false;
+    if(d===undefined)return true;
+    const bisiesto=y%4===0&&(y%100!==0||y%400===0);
+    return d>=1&&d<=[31,bisiesto?29:28,31,30,31,30,31,31,30,31,30,31][m-1];
+}
+function fotoValidaV133(r){
+    if(!objetoV133(r))return false;
+    const datos=x=>textoV133(x)&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x);
+    const remota=x=>{try{const u=new URL(x);return u.protocol==="https:"&&u.hostname.endsWith(".openfoodfacts.org");}catch(e){return false;}};
+    if(r.tipo==="oculta")return !r.imagen;
+    if(r.tipo==="propia")return datos(r.imagen);
+    if(r.tipo==="automatica")return datos(r.imagen)&&(!r.url||remota(r.url));
+    return r.tipo==="remota"&&remota(r.imagen)&&(!r.url||remota(r.url));
+}
+async function leerTodasFotosV133(){
+    const db=await abrirDBFotosV131();
+    return new Promise((resolve,reject)=>{
+        const filas=[];
+        const tx=db.transaction("fotos","readonly");
+        const req=tx.objectStore("fotos").openCursor();
+        req.onsuccess=()=>{const c=req.result;if(c){filas.push([c.key,c.value]);c.continue();}};
+        req.onerror=()=>reject(req.error);
+        tx.oncomplete=()=>resolve(filas);
+        tx.onerror=()=>reject(tx.error||Error("No se pudieron leer las fotos."));
+        tx.onabort=()=>reject(tx.error||Error("Lectura de fotos cancelada."));
+    });
+}
+async function escribirTodasFotosV133(filas){
+    const db=await abrirDBFotosV131();
+    return new Promise((resolve,reject)=>{
+        const tx=db.transaction("fotos","readwrite");
+        tx.oncomplete=resolve;
+        tx.onerror=()=>reject(tx.error||Error("No se pudieron guardar las fotos."));
+        tx.onabort=()=>reject(tx.error||Error("No se pudieron guardar las fotos."));
+        try{
+            const os=tx.objectStore("fotos");os.clear();
+            filas.forEach(([k,v])=>os.put(v,k));
+        }catch(e){try{tx.abort();}catch(_){}reject(e);}
+    });
+}
+function invalidarFotosV133(){
+    const claves=new Set([...revisionesFotosV131.keys(),...fotosCacheV131.keys(),...lecturasFotosV131.keys(),...trabajosFotosV131.keys(),...productos.map(claveProducto)]);
+    claves.forEach(nuevaRevisionFotoV131);
+    fotosCacheV131.clear();
+    intentosFotosV131.clear();
+}
+async function construirCopiaV133(){
+    // Se copian también los artículos agotados y las fotos ocultas.
+    const contenido={aplicacion:"Mi Alacena",formato:FORMATO_COPIA_V133,version:VERSION_ALACENA,
+        fecha:new Date().toISOString(),localizaciones:clonarV133(localizaciones),productos:clonarV133(productos),
+        compras:clonarV133(estadoCompra),mostrarAgotados:mostrarAgotadosV131,fotos:await leerTodasFotosV133()};
+    validarCopiaV133(contenido);
+    return contenido;
+}
+function validarCopiaV133(c){
+    const fallo=()=>{throw Error("El archivo no es una copia válida de Mi Alacena o contiene datos incompatibles.");};
+    if(!objetoV133(c)||c.aplicacion!=="Mi Alacena"||c.formato!==FORMATO_COPIA_V133||
+        !textoV133(c.fecha)||!Number.isFinite(Date.parse(c.fecha))||typeof c.mostrarAgotados!=="boolean"||
+        !Array.isArray(c.localizaciones)||!Array.isArray(c.productos)||!Array.isArray(c.fotos)||!objetoV133(c.compras))fallo();
+    if(c.localizaciones.some(x=>!textoV133(x)||!x.trim()))fallo();
+    for(const p of c.productos){
+        if(!objetoV133(p)||!textoV133(p.nombre)||!p.nombre.trim()||!c.localizaciones.includes(p.localizacion)||
+            (p.codigoBarras!==undefined&&p.codigoBarras!==null&&!textoV133(p.codigoBarras))||
+            (p.claveCompra!==undefined&&!claveValidaV133(p.claveCompra)))fallo();
+        if(Array.isArray(p.lotes)){
+            if(p.lotes.some(l=>!objetoV133(l)||!enteroV133(l.cantidad)||!fechaValidaV133(l.caducidad||"")))fallo();
+            if(!enteroV133(p.lotes.reduce((a,l)=>a+l.cantidad,0)))fallo();
+        }else if(!enteroV133(p.cantidad))fallo();
+    }
+    for(const [k,r] of Object.entries(c.compras)){
+        if(!claveValidaV133(k)||!objetoV133(r)||!textoV133(r.nombre)||
+            typeof r.activo!=="boolean"||!enteroV133(r.manual)||!enteroV133(r.compradas)||
+            (r.min!==null&&!enteroV133(r.min))||(r.max!==null&&!enteroV133(r.max))||
+            ((r.min===null)!==(r.max===null))||(r.min!==null&&r.max<r.min))fallo();
+    }
+    const vistos=new Set();
+    for(const par of c.fotos){
+        if(!Array.isArray(par)||par.length!==2||!(claveValidaV133(par[0])||(textoV133(par[0])&&par[0].startsWith("archivo:")))||vistos.has(par[0])||!fotoValidaV133(par[1]))fallo();
+        vistos.add(par[0]);
+    }
+    return c;
+}
+function resumenCopiaV133(c){
+    const unidades=c.productos.reduce((sum,p)=>sum+totalProducto(p),0);
+    const referencias=new Set(c.productos.map(claveProducto)).size;
+    const fotos=c.fotos.filter(([,r])=>r.imagen).length;
+    const remotas=c.fotos.filter(([,r])=>r.tipo==="remota").length;
+    const compras=Object.values(c.compras).filter(r=>r.manual||r.compradas||r.activo).length;
+    return c.localizaciones.length+" armarios · "+referencias+" productos · "+unidades+" unidades · "+fotos+" fotos · "+compras+" registros de compra"+(remotas?" · "+remotas+" fotos necesitan Internet":"");
+}
+function bloquearCopiaV133(valor){
+    operacionV133=valor;
+    ["prepararCopia133","guardarCopia133","elegirCopia133","guardarPrevia133","restaurarCopia133","cerrarCopia133"].forEach(id=>el133(id).disabled=valor);
+    if(!valor){
+        el133("guardarCopia133").disabled=!copiaPreparadaV133;
+        el133("guardarPrevia133").disabled=!copiaPreviaV133;
+        el133("restaurarCopia133").disabled=!copiaImportadaV133||!copiaPreviaGuardadaV133;
+    }
+}
+function abrirCopiaV133(){
+    if(operacionV133)return;
+    copiaPreparadaV133=copiaImportadaV133=copiaPreviaV133=null;
+    copiaPreviaGuardadaV133=false;
+    el133("resumenCopia133").textContent="";
+    el133("estadoCopia133").textContent="";
+    el133("previaCopia133").classList.add("oculto");
+    bloquearCopiaV133(false);
+    el133("dialogAjustesInicio").close();
+    el133("dialogCopia133").showModal();
+}
+async function prepararCopiaV133(){
+    if(operacionV133)return;
+    copiaPreparadaV133=null;
+    bloquearCopiaV133(true);
+    el133("estadoCopia133").textContent="Preparando la copia completa…";
+    try{
+        copiaPreparadaV133=await construirCopiaV133();
+        el133("estadoCopia133").textContent=resumenCopiaV133(copiaPreparadaV133)+". Pulsa Guardar copia y elige Guardar en Archivos.";
+    }catch(e){el133("estadoCopia133").textContent="No se ha podido preparar una copia completa. "+e.message;}
+    finally{bloquearCopiaV133(false);}
+}
+function nombreArchivoCopiaV133(c,previa){
+    const fecha=new Date(c.fecha);
+    const pad=n=>String(n).padStart(2,"0");
+    return "Mi_Alacena_"+(previa?"antes_de_restaurar_":"")+fecha.getFullYear()+"-"+pad(fecha.getMonth()+1)+"-"+pad(fecha.getDate())+"_"+pad(fecha.getHours())+pad(fecha.getMinutes())+pad(fecha.getSeconds())+".json";
+}
+async function guardarArchivoCopiaV133(c,previa=false){
+    if(!c||operacionV133)return false;
+    bloquearCopiaV133(true);
+    try{
+        const nombre=nombreArchivoCopiaV133(c,previa);
+        const contenido=JSON.stringify(c);
+        let archivo;
+        if(typeof File==="function")archivo=new File([contenido],nombre,{type:"application/json"});
+        if(archivo&&typeof navigator.share==="function"&&typeof navigator.canShare==="function"&&navigator.canShare({files:[archivo]})){
+            try{
+                await navigator.share({files:[archivo],title:"Copia de Mi Alacena"});
+                if(previa)copiaPreviaGuardadaV133=true;
+                el133("estadoCopia133").textContent="Copia compartida. Comprueba que se ha guardado en Archivos.";
+                return true;
+            }catch(e){if(e?.name==="AbortError"){el133("estadoCopia133").textContent="Guardado cancelado.";return false;}}
+        }
+        const href=URL.createObjectURL(archivo||new Blob([contenido],{type:"application/json"}));
+        const enlace=elementoCompra("a");enlace.href=href;enlace.download=nombre;
+        document.body.append(enlace);enlace.click();enlace.remove();
+        setTimeout(()=>URL.revokeObjectURL(href),60000);
+        if(previa)copiaPreviaGuardadaV133=true;
+        el133("estadoCopia133").textContent="Descarga solicitada. Comprueba que el archivo está en Archivos.";
+        return true;
+    }catch(e){el133("estadoCopia133").textContent="No se pudo guardar la copia. "+e.message;return false;}
+    finally{bloquearCopiaV133(false);}
+}
+async function seleccionarCopiaV133(event){
+    const archivo=event.target.files?.[0];event.target.value="";
+    if(!archivo||operacionV133)return;
+    copiaImportadaV133=copiaPreviaV133=null;
+    copiaPreviaGuardadaV133=false;
+    el133("previaCopia133").classList.add("oculto");
+    bloquearCopiaV133(true);
+    el133("estadoCopia133").textContent="Comprobando archivo…";
+    try{
+        if(archivo.size>250*1024*1024)throw Error("La copia es demasiado grande para importarla aquí.");
+        const c=validarCopiaV133(JSON.parse(await archivo.text()));
+        copiaPreviaV133=await construirCopiaV133();
+        copiaImportadaV133=c;
+        el133("resumenCopia133").textContent="Copia del "+new Date(c.fecha).toLocaleString("es-ES")+" · "+resumenCopiaV133(c);
+        el133("previaCopia133").classList.remove("oculto");
+        el133("estadoCopia133").textContent="Archivo comprobado. Todavía no se ha cambiado ningún dato.";
+    }catch(e){el133("estadoCopia133").textContent="No se puede restaurar. "+e.message;}
+    finally{bloquearCopiaV133(false);}
+}
+// Se guardan únicamente las cuatro claves propias; nunca se limpia localStorage.
+// La escritura de fotos se hace en una sola transacción IndexedDB. Si falla,
+// se restablecen los valores anteriores de localStorage.
+async function aplicarDatosV133(datos,fotosNuevas=null){
+    const anteriores=[localizaciones,productos,estadoCompra,mostrarAgotadosV131];
+    const raw=CLAVES_COPIA_V133.map(k=>localStorage.getItem(k));
+    if(fotosNuevas!==null)invalidarFotosV133();
+    localizaciones=datos.localizaciones;
+    productos=datos.productos;
+    estadoCompra=datos.compras;
+    mostrarAgotadosV131=datos.mostrarAgotados;
+    try{
+        inicializarClavesCompra();
+        reconciliarCompra();
+        const valores=[JSON.stringify(localizaciones),JSON.stringify(productos),JSON.stringify(estadoCompra),mostrarAgotadosV131?"si":"no"];
+        valores.forEach((v,i)=>{if(v!==raw[i])localStorage.setItem(CLAVES_COPIA_V133[i],v);});
+        if(fotosNuevas!==null)await escribirTodasFotosV133(fotosNuevas);
+    }catch(e){
+        [localizaciones,productos,estadoCompra,mostrarAgotadosV131]=anteriores;
+        let errorRecuperacion=false;
+        raw.forEach((v,i)=>{try{
+            const k=CLAVES_COPIA_V133[i];if(localStorage.getItem(k)===v)return;
+            if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);
+        }catch(_){errorRecuperacion=true;}});
+        if(errorRecuperacion)throw Error("No se pudo recuperar el almacenamiento anterior. No cierres la app; guarda la copia previa.");
+        throw e;
+    }
+    cancelarDeshacer();
+    seleccionRetirada=trasladoV131=origenAltaCompraV131=seleccionManualV131=null;
+    nuevoManualV131=false;
+    sincronizarAgotadosV131();
+}
+async function restaurarCopiaV133(){
+    if(!copiaImportadaV133||!copiaPreviaGuardadaV133||operacionV133)return;
+    if(!confirm("La restauración REEMPLAZARÁ el inventario, las fotos y la lista de compra actuales.\n\nComprueba que has guardado la copia previa en Archivos.\n\n¿Confirmas que quieres reemplazar todos los datos?"))return;
+    bloquearCopiaV133(true);
+    el133("estadoCopia133").textContent="Restaurando…";
+    let ok=false;
+    try{
+        const c=clonarV133(copiaImportadaV133);
+        await aplicarDatosV133(c,c.fotos);
+        copiaImportadaV133=copiaPreparadaV133=copiaPreviaV133=null;ok=true;
+        el133("previaCopia133").classList.add("oculto");
+        el133("estadoCopia133").textContent="Copia restaurada correctamente. "+resumenCopiaV133(c);
+        el133("buscarGeneral").value="";
+        el133("buscarArmario").value="";
+    }catch(e){el133("estadoCopia133").textContent="No se completó la restauración. "+e.message;}
+    finally{bloquearCopiaV133(false);if(ok)inicio();else refrescarVista();}
+}
+
+// Edición: el nombre y EAN son comunes a una referencia; los lotes
+// corresponden al armario elegido. No se contabiliza como compra ni consumo.
+function abrirEditarProductoV133(p){
+    if(!productos.includes(p)||operacionV133)return;
+    const clave=claveProducto(p);
+    const grupo=productosGrupo(clave);
+    const codigo=grupo.find(x=>x.codigoBarras)?.codigoBarras||"";
+    edicionV133={p,clave,borrador:[],original:JSON.stringify(grupo),codigo};
+    el133("ubicacionEditar133").textContent=p.localizacion;
+    el133("nombreEditar133").value=p.nombre;
+    el133("codigoEditar133").value=codigo;
+    el133("lotesEditar133").replaceChildren();
+    const lotes=Array.isArray(p.lotes)?p.lotes:[{cantidad:p.cantidad||0,caducidad:""}];
+    (lotes.length?lotes:[{cantidad:0,caducidad:""}]).forEach(l=>anadirLoteEdicionV133(l));
+    const select=el133("fusionEditar133");select.replaceChildren();
+    const opcion=elementoCompra("option","No unificar");opcion.value="";select.append(opcion);
+    [...new Set(productos.map(claveProducto))].filter(k=>k!==clave).sort((a,b)=>nombreGrupo(a).localeCompare(nombreGrupo(b),"es")).forEach(k=>{
+        const cod=productosGrupo(k).find(x=>x.codigoBarras)?.codigoBarras||"";
+        if(codigo&&cod&&codigo!==cod)return;
+        const o=elementoCompra("option",nombreGrupo(k)+(cod?" · "+cod:"")+" · "+stockGrupo(k)+" ud.");o.value=k;select.append(o);
+    });
+    select.value="";
+    el133("errorEditar133").textContent="";
+    el133("dialogEditar133").showModal();
+}
+function anadirLoteEdicionV133(l={cantidad:1,caducidad:""}){
+    if(!edicionV133||operacionV133)return;
+    const fila=elementoCompra("div",undefined,"editar-lote-v133");
+    const numero=elementoCompra("input");numero.type="number";numero.value=String(l.cantidad);
+    const grupo=elementoCompra("div",undefined,"contador-unidades");grupo.append(numero);
+    montarCantidadTactil(numero,grupo,0,Number.MAX_SAFE_INTEGER,"Unidades del lote");
+    const precision=elementoCompra("select");
+    [["","Sin fecha"],["dia","Día, mes y año"],["mes","Mes y año"]].forEach(([v,t])=>{const o=elementoCompra("option",t);o.value=v;precision.append(o);});
+    precision.setAttribute("aria-label","Precisión de la caducidad");
+    const dia=elementoCompra("input");dia.type="date";dia.setAttribute("aria-label","Fecha de caducidad");
+    const mes=elementoCompra("input");mes.type="month";mes.setAttribute("aria-label","Mes y año de caducidad");
+    precision.value=l.caducidad?(l.caducidad.length===7?"mes":"dia"):"";
+    dia.value=precision.value==="dia"?l.caducidad:"";
+    mes.value=precision.value==="mes"?l.caducidad:"";
+    const ajustar=()=>{dia.classList.toggle("oculto",precision.value!=="dia");mes.classList.toggle("oculto",precision.value!=="mes");};
+    precision.onchange=ajustar;ajustar();
+    const entrada={numero,precision,dia,mes,fila};
+    const quitar=botonCompra("Quitar lote",()=>{edicionV133.borrador=edicionV133.borrador.filter(x=>x!==entrada);fila.remove();},"boton-texto");
+    fila.append(grupo,precision,dia,mes,quitar);
+    edicionV133.borrador.push(entrada);el133("lotesEditar133").append(fila);
+}
+function agruparLotesV133(lotes){
+    const map=new Map();
+    lotes.forEach(l=>{
+        if(l.cantidad)map.set(l.caducidad,(map.get(l.caducidad)||0)+l.cantidad);
+    });
+    const salida=[...map].map(([caducidad,cantidad])=>({cantidad,caducidad}));
+    if(salida.some(l=>!enteroV133(l.cantidad))||!enteroV133(salida.reduce((a,l)=>a+l.cantidad,0)))throw Error("Hay demasiadas unidades.");
+    return salida.length?salida:[{cantidad:0,caducidad:""}];
+}
+function lotesEdicionV133(){
+    return agruparLotesV133(edicionV133.borrador.map(x=>{
+        const cantidad=x.numero.value===""?NaN:Number(x.numero.value);
+        const caducidad=x.precision.value==="dia"?x.dia.value:x.precision.value==="mes"?x.mes.value:"";
+        if(!enteroV133(cantidad)||!fechaValidaV133(caducidad)||(cantidad>0&&x.precision.value&&!caducidad))throw Error("Revisa las cantidades y las fechas de los lotes.");
+        return {cantidad,caducidad};
+    }));
+}
+function datosEdicionV133(nombre,codigo,fusion,lotes){
+    const t=edicionV133, origen=t.clave;
+    if(!productos.includes(t.p)||JSON.stringify(productosGrupo(origen))!==t.original)throw Error("El producto ha cambiado. Cierra y vuelve a abrir la edición.");
+    if(!nombre)throw Error("Escribe el nombre del producto.");
+    if(codigo&&!/^\d{6,18}$/.test(codigo))throw Error("Introduce un código de barras numérico válido o déjalo vacío.");
+    const destino=fusion?productosGrupo(fusion):[];
+    if(fusion&&!destino.length)throw Error("La referencia seleccionada ya no existe.");
+    if(fusion){
+        const codDestino=destino.find(p=>p.codigoBarras)?.codigoBarras||"";
+        if(t.codigo&&codDestino&&t.codigo!==codDestino)throw Error("No se pueden unificar dos códigos de barras distintos.");
+        nombre=destino[0].nombre;codigo=codDestino||codigo;
+    }
+    // Al renombrar o cambiar el EAN se migra la identidad, salvo si el
+    // grupo conserva su referencia sin cambios. Nunca se une implícitamente.
+    const nueva=fusion||(nombre===t.p.nombre&&codigo===t.codigo?origen:codigo?claveCodigo(codigo):claveNombre(nombre));
+    const otros=productos.filter(p=>![origen,fusion].includes(claveProducto(p)));
+    if((fusion||nombre!==t.p.nombre||codigo!==t.codigo)&&otros.some(p=>claveProducto(p)===nueva||(codigo&&p.codigoBarras===codigo)||
+        (claveNombre(p.nombre)===claveNombre(nombre)&&(!codigo||!p.codigoBarras||p.codigoBarras===codigo)))){
+        throw Error("Ya existe una referencia compatible. Selecciónala en Unificar con otro producto si es el mismo artículo.");
+    }
+    if(nueva!==origen&&!fusion&&estadoCompra[nueva])throw Error("Ya existe una petición de compra con esa referencia. Revísala antes de cambiar el nombre o código.");
+    const ps=[], porLoc=new Map();
+    for(const p of productos){
+        if(![origen,fusion].includes(claveProducto(p))){ps.push(clonarV133(p));continue;}
+        const lotesP=p===t.p?lotes:(Array.isArray(p.lotes)?p.lotes:[{cantidad:p.cantidad||0,caducidad:""}]);
+        const anterior=fusion?porLoc.get(p.localizacion):null;
+        if(anterior){anterior.lotes=agruparLotesV133([...anterior.lotes,...lotesP]);}
+        else {const actual={...clonarV133(p),...(fusion||nombre!==t.p.nombre||codigo!==t.codigo?{nombre,codigoBarras:codigo,claveCompra:nueva}:{}),lotes:clonarV133(lotesP)};delete actual.cantidad;porLoc.set(p.localizacion,actual);ps.push(actual);}
+    }
+    const compras=clonarV133(estadoCompra);
+    if(nueva!==origen){
+        const a=compras[origen],b=compras[nueva];
+        if(a||b){
+            const r={...(b||a),nombre};
+            if(a&&b){
+                if(b.min===null&&a.min!==null){r.min=a.min;r.max=a.max;r.activo=a.activo;}
+                r.manual=a.manual+b.manual;r.compradas=a.compradas+b.compradas;
+                if(!enteroV133(r.manual)||!enteroV133(r.compradas))throw Error("Demasiadas unidades en la compra.");
+            }
+            compras[nueva]=r;
+        }
+        delete compras[origen];
+    }
+    if(compras[nueva])compras[nueva].nombre=nombre;
+    return {nueva,localizaciones:clonarV133(localizaciones),productos:ps,compras,mostrarAgotados:mostrarAgotadosV131};
+}
+function bloquearEdicionV133(valor){
+    operacionV133=valor;
+    el133("lotesEditar133").inert=valor;
+    ["guardarEditar133","cancelarEditar133","anadirLoteEditar133","nombreEditar133","codigoEditar133","fusionEditar133"].forEach(id=>el133(id).disabled=valor);
+}
+async function guardarEdicionV133(){
+    if(!edicionV133||operacionV133)return;
+    const t=edicionV133, error=el133("errorEditar133");error.textContent="";
+    let ok=false,bloqueado=false;
+    try{
+        const nombre=el133("nombreEditar133").value.trim(),codigo=el133("codigoEditar133").value.trim(),fusion=el133("fusionEditar133").value;
+        const lotes=lotesEdicionV133();
+        const datos=datosEdicionV133(nombre,codigo,fusion,lotes);
+        if(fusion&&!confirm("¿Unificar "+t.p.nombre+" con "+nombreGrupo(fusion)+"?\n\nSe sumarán las unidades, conservando los lotes y armarios. Se mantendrá el stock mín./máx. de la referencia elegida si ya está configurado. Las peticiones y unidades compradas se sumarán."))return;
+        if(!fusion&&totalProducto(t.p)!==lotes.reduce((s,l)=>s+l.cantidad,0)&&!confirm("¿Confirmas la corrección de las existencias de este armario? No se registrará como una compra ni como un consumo."))return;
+        bloquearEdicionV133(true);bloqueado=true;
+        error.textContent="Guardando cambios…";
+        let fotos=null;
+        if(datos.nueva!==t.clave){
+            // Se invalidan las descargas antiguas antes de leer y migrar las fotos.
+            invalidarFotosV133();
+            fotos=await leerTodasFotosV133();
+            const map=new Map(fotos),a=map.get(t.clave),b=map.get(datos.nueva);
+            if(a&&b&&a.tipo==="propia"&&b.tipo==="propia"&&a.imagen!==b.imagen){
+                const conservarDestino=confirm("Las dos referencias tienen foto propia. Aceptar: conservar la foto de la referencia elegida. Cancelar: conservar la foto de la ficha que estás editando.");
+                map.set(datos.nueva,conservarDestino?b:a);
+                map.set("archivo:"+Date.now()+":"+t.clave,conservarDestino?a:b);
+            }else if(a&&(!b||a.tipo==="propia"&&b.tipo!=="propia"))map.set(datos.nueva,a);
+            // No dejar la foto asociada al nombre o código antiguo.
+            map.delete(t.clave);
+            fotos=[...map];
+        }
+        await aplicarDatosV133(datos,fotos);
+        ok=true;
+        el133("dialogEditar133").close();
+        edicionV133=null;
+        // Si hay una búsqueda activa, la ficha renombrada debe seguir visible.
+        if(!el133("principal").classList.contains("oculto")&&el133("buscarGeneral").value)el133("buscarGeneral").value=nombreGrupo(datos.nueva);
+        if(!el133("verLoc").classList.contains("oculto")&&el133("buscarArmario").value)el133("buscarArmario").value=nombreGrupo(datos.nueva);
+    }catch(e){error.textContent="No se guardaron los cambios. "+e.message;}
+    finally{if(bloqueado){bloquearEdicionV133(false);refrescarVista();}if(ok)error.textContent="";}
+}
+["dialogEditar133","dialogCopia133"].forEach(id=>el133(id).addEventListener("cancel",e=>{if(operacionV133)e.preventDefault();}));
 
 montarCantidadesTactiles();
 inicializarClavesCompra();

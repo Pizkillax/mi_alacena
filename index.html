@@ -236,6 +236,51 @@
             font-weight:bold;
             color:#477a57;
         }
+        /* v13: buscadores, consumo y compra */
+        .buscador{margin:0 0 16px}
+        .acciones-inicio{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 18px}
+        .acciones-inicio button{padding:12px 8px;min-height:48px}
+        .acciones-inicio button:first-child{grid-column:1/-1}
+        .acciones-inicio.oculto{display:none}
+        .prod-info{min-width:0;overflow-wrap:anywhere}
+        .prod{flex-wrap:wrap}
+        .acciones-prod{width:100%;display:flex;align-items:center;gap:8px;margin-top:8px}
+        .boton-texto{background:transparent;color:#477a57;padding:7px 0;font-size:14px;text-align:left;font-weight:bold}
+        .acciones-prod .boton-texto{margin-left:auto}
+        .compra-fila{background:#fff;border-radius:12px;padding:15px;margin-bottom:12px;box-shadow:0 2px 6px #0001}
+        .compra-cabecera{display:flex;align-items:center;justify-content:space-between;gap:10px}
+        .compra-cabecera strong{font-size:17px;overflow-wrap:anywhere}
+        .compra-cifra{font-size:22px;font-weight:bold;color:#477a57;white-space:nowrap}
+        .compra-detalle{color:#666;font-size:14px;margin:8px 0;line-height:1.55}
+        .compra-acciones{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+        .compra-acciones button{padding:10px 12px;font-size:14px}
+        .compra-acciones .control{padding:0;font-size:22px}
+        .compra-form{background:#fff;border-radius:12px;padding:14px;margin:15px 0}
+        .compra-form .entrada{margin:8px 0;align-items:stretch}
+        .compra-form .entrada input[type=number]{width:75px;flex:0 0 75px}
+        .compra-form .entrada input{min-width:0}
+        .compra-form .entrada button{padding:12px}
+        .compra-pendiente{color:#477a57;font-size:13px;font-weight:bold}
+        .compra-vacio{color:#666;padding:12px 0}
+        .grupo-compra{margin:24px 0 10px;font-size:19px}
+        .estado-consumo{color:#666;margin:12px 0;line-height:1.4}
+        .codigo-manual{display:flex;gap:8px;margin:12px 0}
+        .codigo-manual input{min-width:0}
+        .codigo-manual button{padding:12px}
+        dialog{width:calc(100% - 32px);max-width:440px;border:0;border-radius:16px;padding:20px;color:#333;box-shadow:0 10px 35px #0004}
+        dialog::backdrop{background:#0007}
+        dialog h2{margin:0 0 8px;font-size:21px}
+        dialog .campo{margin:12px 0}
+        dialog .acciones-dialogo{display:flex;gap:8px;margin-top:18px}
+        dialog .acciones-dialogo button{flex:1;padding:12px}
+        .opcion-lote{display:flex;align-items:center;gap:10px;padding:12px 6px;border-bottom:1px solid #eee}
+        .opcion-lote input{width:auto;accent-color:#477a57}
+        .mensaje-error{font-size:14px;color:#a94d4d;margin-top:8px}
+        .aviso-deshacer{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:560px;background:#34483a;color:white;border-radius:12px;padding:12px;z-index:20;display:flex;gap:10px;align-items:center;box-shadow:0 4px 18px #0003}
+        .aviso-deshacer.oculto{display:none}
+        .aviso-deshacer span{flex:1;font-size:14px}
+        .aviso-deshacer button{background:#fff;color:#34483a;padding:9px 12px;font-size:14px}
+        button:disabled{opacity:.45;cursor:default}
     </style>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -255,13 +300,16 @@
             <button onclick="anadirLoc()">Añadir</button>
         </div>
 
-        <div id="listaLoc"></div>
+        <input id="buscarGeneral" class="buscador oculto" type="search" placeholder="Buscar en toda mi alacena…" aria-label="Buscar en toda mi alacena" oninput="mostrarBusquedaGeneral()">
+        <div id="resultadosGeneral" class="oculto"></div>
 
-        <button id="btnProducto"
-                class="grande oculto"
-                onclick="abrirProducto()">
-            + Añadir producto
-        </button>
+        <div id="accionesInicio" class="acciones-inicio">
+            <button id="btnProducto" class="oculto" onclick="abrirProducto()">+ Añadir producto</button>
+            <button id="btnConsumir" onclick="abrirConsumo()">Consumir producto</button>
+            <button id="btnCompra" onclick="abrirCompra()">🛒 Lista de la compra</button>
+        </div>
+
+        <div id="listaLoc"></div>
     </section>
 
 
@@ -347,8 +395,68 @@
             Productos guardados aquí.
         </p>
 
+        <input id="buscarArmario" class="buscador" type="search" placeholder="Buscar en este armario…" aria-label="Buscar en este armario" oninput="mostrarProductosLocalizacion()">
         <div id="listaProd"></div>
     </section>
+
+    <section id="consumir" class="oculto">
+        <button class="volver" onclick="inicio()">← Volver</button>
+        <h1>Consumir producto</h1>
+        <p class="sub">Escanea el envase y elige de dónde lo coges.</p>
+        <button class="grande" onclick="iniciarEscanerConsumo()">Escanear código de barras</button>
+        <div id="scannerConsumoBox" class="scanner-box oculto">
+            <div id="readerConsumo"></div>
+            <button class="grande secundario" onclick="cerrarEscanerConsumo()">Cerrar cámara</button>
+        </div>
+        <div class="codigo-manual">
+            <input id="codigoConsumo" inputmode="numeric" placeholder="Código de barras" aria-label="Código de barras">
+            <button onclick="buscarCodigoConsumoManual()">Buscar</button>
+        </div>
+        <div id="estadoConsumo" class="estado-consumo" role="status"></div>
+        <div id="resultadosConsumo"></div>
+    </section>
+
+    <section id="compra" class="oculto">
+        <button class="volver" onclick="inicio()">← Volver</button>
+        <h1>Lista de la compra</h1>
+        <p class="sub" id="resumenCompra"></p>
+        <div id="pendientesCompra"></div>
+        <div id="compradosCompra"></div>
+        <div class="compra-form">
+            <strong>Añadir manualmente</strong>
+            <div class="entrada">
+                <input id="nombreCompraManual" placeholder="Producto" list="catalogoCompra" aria-label="Producto">
+                <input id="cantidadCompraManual" type="number" min="1" step="1" value="1" aria-label="Unidades">
+                <button onclick="anadirCompraManual()">Añadir</button>
+            </div>
+            <datalist id="catalogoCompra"></datalist>
+        </div>
+    </section>
+
+    <dialog id="dialogStock">
+        <h2>Stock mínimo y máximo</h2>
+        <p id="stockNombre" class="sub"></p>
+        <div class="campo"><label for="stockMin">Stock mínimo</label><input id="stockMin" type="number" min="0" step="1" placeholder="Sin mínimo"></div>
+        <div class="campo"><label for="stockMax">Stock máximo</label><input id="stockMax" type="number" min="0" step="1" placeholder="Sin máximo"></div>
+        <div class="compra-detalle">Se calcula con las unidades de todas las localizaciones de ese producto. Deja ambos campos vacíos si no quieres reposición automática.</div>
+        <div id="stockError" class="mensaje-error" role="status"></div>
+        <div class="acciones-dialogo">
+            <button class="secundario" onclick="document.getElementById('dialogStock').close()">Cancelar</button>
+            <button onclick="guardarReglaStock()">Guardar</button>
+        </div>
+    </dialog>
+    <dialog id="dialogLote">
+        <h2>Retirar 1 unidad</h2>
+        <p id="loteNombre" class="sub"></p>
+        <div id="opcionesLote"></div>
+        <div class="acciones-dialogo">
+            <button class="secundario" onclick="document.getElementById('dialogLote').close()">Cancelar</button>
+            <button onclick="confirmarRetirada()">Retirar</button>
+        </div>
+    </dialog>
+    <div id="avisoDeshacer" class="aviso-deshacer oculto" role="status">
+        <span id="textoDeshacer"></span><button onclick="deshacerRetirada()">Deshacer</button>
+    </div>
 
 </div>
 
@@ -421,6 +529,11 @@ function mostrarLoc(){
             '<div class="vacio">Todavía no hay ninguna localización.</div>';
 
         botonProducto.classList.add("oculto");
+        document.getElementById("btnConsumir").classList.add("oculto");
+        document.getElementById("buscarGeneral").classList.add("oculto");
+        document.getElementById("buscarGeneral").value = "";
+        mostrarBusquedaGeneral();
+        actualizarBotonCompra();
 
         return;
     }
@@ -428,6 +541,8 @@ function mostrarLoc(){
     titulo.textContent = "Mi Alacena";
     sub.textContent = "Estas son tus localizaciones.";
     botonProducto.classList.remove("oculto");
+    document.getElementById("btnConsumir").classList.remove("oculto");
+    document.getElementById("buscarGeneral").classList.remove("oculto");
 
     localizaciones.forEach(function(nombre){
 
@@ -456,6 +571,8 @@ function mostrarLoc(){
 
         lista.appendChild(fila);
     });
+    mostrarBusquedaGeneral();
+    actualizarBotonCompra();
 }
 
 
@@ -486,6 +603,8 @@ function borrarLocalizacion(nombre){
             });
 
         saveProd();
+        cancelarDeshacer();
+        guardarEstadoCompra();
 
     } else {
 
@@ -510,7 +629,8 @@ function borrarLocalizacion(nombre){
 
 function pant(id){
 
-    ["principal","nuevoProducto","verLoc"].forEach(function(x){
+    if(id !== "consumir") cerrarEscanerConsumo();
+    ["principal","nuevoProducto","verLoc","consumir","compra"].forEach(function(x){
 
         document
             .getElementById(x)
@@ -593,10 +713,15 @@ function guardarProd(){
         return;
     }
 
+    // El código distingue productos con el mismo nombre.
     let existente = productos.find(function(producto){
+        return codigo && producto.codigoBarras === codigo && producto.localizacion === localizacion;
+    }) || productos.find(function(producto){
         return producto.nombre.toLowerCase() === nombre.toLowerCase() &&
-               producto.localizacion === localizacion;
+               producto.localizacion === localizacion &&
+               (!codigo || !producto.codigoBarras || producto.codigoBarras === codigo);
     });
+    let claveEntrada = existente ? claveProducto(existente) : claveParaEntrada(nombre,codigo);
 
     if(existente){
 
@@ -636,6 +761,7 @@ function guardarProd(){
             nombre:nombre,
             localizacion:localizacion,
             codigoBarras:codigo,
+            claveCompra:claveEntrada,
             lotes:[
                 {
                     cantidad:cantidad,
@@ -645,7 +771,10 @@ function guardarProd(){
         });
     }
 
+    cancelarDeshacer();
+    registrarEntradaCompra(claveEntrada,cantidad);
     saveProd();
+    guardarEstadoCompra();
 
     document.getElementById("nombreProd").value = "";
     document.getElementById("cantidad").value = 1;
@@ -690,15 +819,17 @@ function abrirLoc(nombre){
     pant("verLoc");
 
     document.getElementById("tituloLoc").textContent = nombre;
+    document.getElementById("buscarArmario").value = "";
 
     mostrarProductosLocalizacion();
 }
 
 
-function mostrarProductosLocalizacion(){
+function mostrarProductosLocalizacion(modo="armario"){
 
-    let lista = document.getElementById("listaProd");
-
+    let lista = document.getElementById(modo === "general" ? "resultadosGeneral" : modo === "consumo" ? "resultadosConsumo" : "listaProd");
+    let consulta = normalizarBusqueda(document.getElementById(modo === "general" ? "buscarGeneral" : "buscarArmario").value);
+    let codigo = document.getElementById("codigoConsumo").value.trim();
     let encontrados =
         productos
             .map(function(producto, indice){
@@ -708,7 +839,16 @@ function mostrarProductosLocalizacion(){
                 };
             })
             .filter(function(item){
-                return item.producto.localizacion === localizacionAbierta;
+                const p = item.producto;
+                if(modo === "consumo") return codigo && String(p.codigoBarras || "") === codigo;
+                if(modo === "armario" && p.localizacion !== localizacionAbierta) return false;
+                return consulta.split(" ").every(palabra => {
+                    const nombre = normalizarBusqueda(p.nombre);
+                    return nombre.includes(palabra) ||
+                        (palabra.length > 4 && palabra.endsWith("s") && nombre.includes(palabra.slice(0,-1))) ||
+                        (palabra.length > 5 && palabra.endsWith("es") && nombre.includes(palabra.slice(0,-2))) ||
+                        String(p.codigoBarras || "").includes(palabra);
+                });
             });
 
     lista.innerHTML = "";
@@ -716,7 +856,7 @@ function mostrarProductosLocalizacion(){
     if(!encontrados.length){
 
         lista.innerHTML =
-            '<div class="vacio">No hay productos en esta localización.</div>';
+            '<div class="vacio">' + (modo === "consumo" ? "No hay ningún producto registrado con ese código." : consulta ? "No se han encontrado productos." : "No hay productos en esta localización.") + '</div>';
 
         return;
     }
@@ -755,25 +895,33 @@ function mostrarProductosLocalizacion(){
         info.appendChild(nombre);
         info.appendChild(cantidadTexto);
 
-        if(producto.lotes.length === 1){
-
-            let cad = document.createElement("div");
-            cad.className = "indicador-fechas";
-            cad.textContent = producto.lotes[0].caducidad
-                ? "Caduca: " + formatearFecha(producto.lotes[0].caducidad)
-                : "Sin fecha de caducidad";
-
-            info.appendChild(cad);
-
-        } else {
-
+        const lotesVisibles = producto.lotes.filter(lote => lote.cantidad > 0).sort(ordenarCaducidadesV13);
+        const fechado = lotesVisibles.find(lote => lote.caducidad);
+        let indicador = document.createElement("div");
+        indicador.className = "indicador-fechas";
+        indicador.textContent = cantidadTotal === 0 ? "Sin existencias" :
+            fechado ? "Caduca: " + formatearFecha(fechado.caducidad) : "Sin fecha de caducidad";
+        if(lotesVisibles.length > 1){
             fila.classList.add("expandible");
+            const fechas = lotesVisibles.filter(lote => lote.caducidad).length;
+            const sinFecha = lotesVisibles.some(lote => !lote.caducidad);
+            indicador.textContent += " · " + (fechas > 1 ? fechas + " fechas" : "Varios lotes") + (sinFecha ? " (uno sin fecha)" : "") + " ▾";
+        }
+        info.appendChild(indicador);
 
-            let indicador = document.createElement("div");
-            indicador.className = "indicador-fechas";
-            indicador.textContent = producto.lotes.length + " fechas";
-
-            info.appendChild(indicador);
+        if(modo !== "armario"){
+            let ubicacion = document.createElement("button");
+            ubicacion.className = "boton-texto";
+            ubicacion.textContent = "📍 " + producto.localizacion;
+            ubicacion.onclick = event => { event.stopPropagation(); abrirLoc(producto.localizacion); };
+            info.appendChild(ubicacion);
+        }
+        const regla = estadoCompra[claveProducto(producto)];
+        if(regla && regla.min !== null && regla.max !== null){
+            const stock = document.createElement("div");
+            stock.className = "compra-detalle";
+            stock.textContent = "Mín. " + regla.min + " · Máx. " + regla.max;
+            info.appendChild(stock);
         }
 
         let controles = document.createElement("div");
@@ -782,6 +930,8 @@ function mostrarProductosLocalizacion(){
         let menos = document.createElement("button");
         menos.className = "control";
         menos.textContent = "−";
+        menos.disabled = cantidadTotal <= 0;
+        menos.setAttribute("aria-label","Consumir una unidad de " + producto.nombre);
         menos.onclick = function(event){
             event.stopPropagation();
             restarUnidad(indice);
@@ -801,7 +951,7 @@ function mostrarProductosLocalizacion(){
 
         controles.appendChild(menos);
         controles.appendChild(numero);
-        controles.appendChild(mas);
+        if(modo !== "consumo") controles.appendChild(mas);
 
         let cabecera = document.createElement("div");
         cabecera.className = "producto-cabecera";
@@ -810,15 +960,12 @@ function mostrarProductosLocalizacion(){
 
         fila.appendChild(cabecera);
 
-        if(producto.lotes.length > 1){
+        if(lotesVisibles.length > 1){
 
             let detalle = document.createElement("div");
             detalle.className = "detalle-fechas oculto";
 
-            producto.lotes
-                .slice()
-                .sort(ordenarLotesPorCaducidad)
-                .forEach(function(lote){
+            lotesVisibles.forEach(function(lote){
 
                     let filaFecha = document.createElement("div");
                     filaFecha.className = "fila-fecha";
@@ -842,6 +989,17 @@ function mostrarProductosLocalizacion(){
             fila.onclick = function(){
                 detalle.classList.toggle("oculto");
             };
+        }
+
+        if(modo !== "consumo"){
+            let acciones = document.createElement("div");
+            acciones.className = "acciones-prod";
+            const editar = document.createElement("button");
+            editar.className = "boton-texto";
+            editar.textContent = "Ajustar stock mín./máx.";
+            editar.onclick = event => { event.stopPropagation(); abrirReglaStock(producto); };
+            acciones.appendChild(editar);
+            fila.appendChild(acciones);
         }
 
         lista.appendChild(fila);
@@ -873,106 +1031,43 @@ function sumarUnidad(indice){
         loteObjetivo.cantidad += 1;
     }
 
+    cancelarDeshacer();
+    registrarEntradaCompra(claveProducto(producto),1);
     saveProd();
-
-    mostrarProductosLocalizacion();
+    guardarEstadoCompra();
+    refrescarVista();
 }
 
 
 function restarUnidad(indice){
-
-    let producto = productos[indice];
-
+    const producto = productos[indice];
+    if(!producto) return;
     if(!Array.isArray(producto.lotes)){
-        producto.lotes = [{
-            cantidad: typeof producto.cantidad === "number" ? producto.cantidad : 0,
-            caducidad:""
-        }];
+        producto.lotes = [{cantidad: typeof producto.cantidad === "number" ? producto.cantidad : 0, caducidad:""}];
         delete producto.cantidad;
     }
+    const lotes = producto.lotes.filter(lote => lote.cantidad > 0).sort(ordenarCaducidadesV13);
+    if(!lotes.length) return;
+    if(lotes.length === 1){ retirarLote(producto,lotes[0]); return; }
 
-    let lotesConStock =
-        producto.lotes.filter(function(lote){
-            return lote.cantidad > 0;
-        });
-
-    if(!lotesConStock.length){
-        return;
-    }
-
-    if(lotesConStock.length === 1){
-
-        lotesConStock[0].cantidad -= 1;
-
-        if(lotesConStock[0].cantidad === 0){
-            producto.lotes = producto.lotes.filter(function(lote){
-                return lote !== lotesConStock[0];
-            });
-        }
-
-        if(producto.lotes.length === 0){
-            producto.lotes.push({
-                cantidad:0,
-                caducidad:""
-            });
-        }
-
-        saveProd();
-        mostrarProductosLocalizacion();
-        return;
-    }
-
-    lotesConStock.sort(ordenarLotesPorCaducidad);
-
-    let mensaje = "¿De qué fecha coges una unidad?\n\n";
-
-    lotesConStock.forEach(function(lote, posicion){
-
-        mensaje +=
-            (posicion + 1) +
-            ". " +
-            (lote.caducidad ? formatearFecha(lote.caducidad) : "Sin fecha") +
-            " — " +
-            lote.cantidad +
-            " ud.\n";
+    seleccionRetirada = {producto,lotes};
+    document.getElementById("loteNombre").textContent = producto.nombre + " · " + producto.localizacion;
+    const opciones = document.getElementById("opcionesLote");
+    opciones.replaceChildren();
+    lotes.forEach((lote,i) => {
+        const label = document.createElement("label");
+        label.className = "opcion-lote";
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "loteRetirada";
+        radio.value = i;
+        radio.checked = i === 0;
+        const texto = document.createElement("span");
+        texto.textContent = (lote.caducidad ? formatearFecha(lote.caducidad) : "Sin fecha") + " — " + lote.cantidad + " ud." + (i === 0 && lote.caducidad ? " · Más próxima" : "");
+        label.append(radio,texto);
+        opciones.append(label);
     });
-
-    let eleccion = prompt(mensaje + "\nEscribe el número de la fecha:");
-
-    if(eleccion === null){
-        return;
-    }
-
-    let posicionElegida = parseInt(eleccion, 10) - 1;
-
-    if(
-        isNaN(posicionElegida) ||
-        posicionElegida < 0 ||
-        posicionElegida >= lotesConStock.length
-    ){
-        return;
-    }
-
-    let loteElegido = lotesConStock[posicionElegida];
-
-    loteElegido.cantidad -= 1;
-
-    if(loteElegido.cantidad === 0){
-        producto.lotes = producto.lotes.filter(function(lote){
-            return lote !== loteElegido;
-        });
-    }
-
-    if(producto.lotes.length === 0){
-        producto.lotes.push({
-            cantidad:0,
-            caducidad:""
-        });
-    }
-
-    saveProd();
-
-    mostrarProductosLocalizacion();
+    document.getElementById("dialogLote").showModal();
 }
 
 function ordenarLotesPorCaducidad(a,b){
@@ -1248,6 +1343,389 @@ document
     });
 
 
+// v13: la información de compra se guarda aparte. No se cambian las claves
+// "productos" y "localizaciones" ni la estructura de sus lotes.
+const CLAVE_ESTADO_COMPRA = "miAlacenaCompraV13";
+let estadoCompra;
+try {
+    estadoCompra = JSON.parse(localStorage.getItem(CLAVE_ESTADO_COMPRA)) || {};
+    if(Array.isArray(estadoCompra) || typeof estadoCompra !== "object") estadoCompra = {};
+} catch(e){ estadoCompra = {}; }
+let claveReglaEditada = null;
+let seleccionRetirada = null;
+let ultimaRetirada = null;
+let temporizadorDeshacer = null;
+
+function normalizarBusqueda(t){
+    return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
+}
+function claveNombre(nombre){ return "nombre:" + normalizarBusqueda(nombre); }
+function claveCodigo(codigo){ return "ean:" + String(codigo).trim(); }
+function inicializarClavesCompra(){
+    const codigosPorNombre = new Map();
+    productos.forEach(p => {
+        if(p.codigoBarras){
+            const n = claveNombre(p.nombre);
+            if(!codigosPorNombre.has(n)) codigosPorNombre.set(n,new Set());
+            codigosPorNombre.get(n).add(String(p.codigoBarras));
+        }
+    });
+    productos.forEach(p => {
+        if(p.claveCompra) return;
+        const n = claveNombre(p.nombre), codigos = codigosPorNombre.get(n);
+        const codigo = p.codigoBarras || (codigos && codigos.size === 1 ? [...codigos][0] : "");
+        p.claveCompra = codigo ? claveCodigo(codigo) : n;
+    });
+}
+function claveProducto(p){ return p.claveCompra || (p.codigoBarras ? claveCodigo(p.codigoBarras) : claveNombre(p.nombre)); }
+function productosGrupo(clave){ return productos.filter(p => claveProducto(p) === clave); }
+function claveParaEntrada(nombre,codigo){
+    const porNombre = productos.filter(p => claveNombre(p.nombre) === claveNombre(nombre));
+    const porCodigo = codigo && productos.find(p => String(p.codigoBarras || "") === codigo);
+    if(porCodigo) return claveProducto(porCodigo);
+    if(codigo){
+        const sinCodigo = porNombre.filter(p => !p.codigoBarras && !productosGrupo(claveProducto(p)).some(x => x.codigoBarras));
+        if(sinCodigo.length) return claveProducto(sinCodigo[0]);
+        if(!porNombre.length && estadoCompra[claveNombre(nombre)]) return claveNombre(nombre);
+        return claveCodigo(codigo);
+    }
+    const claves = [...new Set(porNombre.map(claveProducto))];
+    if(claves.length === 1) return claves[0];
+    const sinCodigo = porNombre.find(p=>!p.codigoBarras);
+    return sinCodigo ? claveProducto(sinCodigo) : claveNombre(nombre);
+}
+function totalProducto(p){
+    return Array.isArray(p.lotes) ? p.lotes.reduce((sum,lote)=>sum + Math.max(0,Number(lote.cantidad)||0),0) : Math.max(0,Number(p.cantidad)||0);
+}
+function stockGrupo(clave){ return productosGrupo(clave).reduce((sum,p)=>sum+totalProducto(p),0); }
+function nombreGrupo(clave){
+    return productosGrupo(clave)[0]?.nombre || estadoCompra[clave]?.nombre || "";
+}
+function obtenerRegla(clave,nombre){
+    if(!estadoCompra[clave]){
+        estadoCompra[clave] = {nombre:nombre || nombreGrupo(clave),min:null,max:null,activo:false,manual:0,compradas:0};
+    }
+    return estadoCompra[clave];
+}
+function reconciliarCompra(){
+    Object.keys(estadoCompra).forEach(clave=>{
+        const r = estadoCompra[clave];
+        const grupo = productosGrupo(clave);
+        if(grupo.length) r.nombre = grupo[0].nombre;
+        if(!grupo.length){
+            r.min = null; r.max = null; r.activo = false;
+        }
+        const stock = stockGrupo(clave);
+        if(r.min === null || r.max === null || !Number.isInteger(r.min) || !Number.isInteger(r.max) || r.max < r.min){
+            r.activo = false;
+        }else if(stock >= r.max){
+            r.activo = false;
+        }else if(stock <= r.min){
+            r.activo = true;
+        }
+        if(!grupo.length && !r.manual && !r.compradas) delete estadoCompra[clave];
+    });
+}
+function guardarEstadoCompra(){
+    reconciliarCompra();
+    localStorage.setItem(CLAVE_ESTADO_COMPRA,JSON.stringify(estadoCompra));
+    actualizarBotonCompra();
+}
+function necesidadCompra(clave){
+    const r=estadoCompra[clave];
+    if(!r) return {stock:stockGrupo(clave),auto:0,total:0,pendiente:0,compradas:0};
+    const stock=stockGrupo(clave);
+    const auto=r.activo ? Math.max(0,r.max-stock) : 0;
+    const total=Math.max(auto,r.manual || 0);
+    const compradas=r.compradas || 0;
+    return {stock,auto,total,pendiente:Math.max(0,total-compradas),compradas};
+}
+function registrarEntradaCompra(clave,cantidad){
+    const r=estadoCompra[clave];
+    if(!r) return;
+    r.compradas=Math.max(0,(r.compradas || 0)-cantidad);
+    r.manual=Math.max(0,(r.manual || 0)-cantidad);
+}
+function actualizarBotonCompra(){
+    reconciliarCompra();
+    const pendientes=Object.keys(estadoCompra).filter(k=>necesidadCompra(k).pendiente>0).length;
+    const comprados=Object.keys(estadoCompra).filter(k=>necesidadCompra(k).compradas>0).length;
+    const boton=document.getElementById("btnCompra");
+    boton.textContent="🛒 Lista de la compra" + (pendientes ? " ("+pendientes+")" : comprados ? " · "+comprados+" por guardar" : "");
+}
+function abrirReglaStock(producto){
+    claveReglaEditada=claveProducto(producto);
+    const r=estadoCompra[claveReglaEditada];
+    document.getElementById("stockNombre").textContent=producto.nombre+" · Stock total: "+stockGrupo(claveReglaEditada);
+    document.getElementById("stockMin").value=r?.min ?? "";
+    document.getElementById("stockMax").value=r?.max ?? "";
+    document.getElementById("stockError").textContent="";
+    document.getElementById("dialogStock").showModal();
+}
+function guardarReglaStock(){
+    const min=document.getElementById("stockMin").value, max=document.getElementById("stockMax").value;
+    const minN=Number(min),maxN=Number(max);
+    const error=document.getElementById("stockError");
+    if((min!=="" || max!=="") && (min==="" || max==="" || !Number.isSafeInteger(minN) || !Number.isSafeInteger(maxN) || minN<0 || maxN<minN)){
+        error.textContent="Introduce dos números enteros: mínimo ≥ 0 y máximo ≥ mínimo (o deja ambos vacíos).";
+        return;
+    }
+    if(!claveReglaEditada || !productosGrupo(claveReglaEditada).length) return;
+    cancelarDeshacer();
+    const r=obtenerRegla(claveReglaEditada);
+    r.min=min==="" ? null : minN;
+    r.max=max==="" ? null : maxN;
+    saveProd();
+    guardarEstadoCompra();
+    document.getElementById("dialogStock").close();
+    refrescarVista();
+}
+function mostrarBusquedaGeneral(){
+    const q=normalizarBusqueda(document.getElementById("buscarGeneral").value);
+    document.getElementById("resultadosGeneral").classList.toggle("oculto",!q);
+    document.getElementById("listaLoc").classList.toggle("oculto",!!q);
+    if(q) mostrarProductosLocalizacion("general");
+}
+function fechaOrdenV13(fecha){
+    if(!fecha) return "9999-12-31";
+    // Un mes sin día se ordena por el final del mes; no se altera lo guardado.
+    if(/^\d{4}-\d{2}$/.test(fecha)){
+        const [y,m]=fecha.split("-").map(Number);
+        return fecha+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0");
+    }
+    return fecha;
+}
+function ordenarCaducidadesV13(a,b){ return fechaOrdenV13(a.caducidad).localeCompare(fechaOrdenV13(b.caducidad)); }
+function refrescarVista(){
+    actualizarBotonCompra();
+    if(!document.getElementById("verLoc").classList.contains("oculto")) mostrarProductosLocalizacion();
+    else if(!document.getElementById("principal").classList.contains("oculto")) mostrarBusquedaGeneral();
+    else if(!document.getElementById("compra").classList.contains("oculto")) mostrarCompra();
+    else if(!document.getElementById("consumir").classList.contains("oculto")) mostrarProductosLocalizacion("consumo");
+}
+function confirmarRetirada(){
+    const elegida=document.querySelector('input[name="loteRetirada"]:checked');
+    const sel=seleccionRetirada;
+    document.getElementById("dialogLote").close();
+    seleccionRetirada=null;
+    if(sel && elegida) retirarLote(sel.producto,sel.lotes[Number(elegida.value)]);
+}
+function retirarLote(producto,lote){
+    if(!productos.includes(producto) || !producto.lotes.includes(lote) || lote.cantidad<=0) return;
+    cancelarDeshacer();
+    const clave=claveProducto(producto);
+    ultimaRetirada={producto,caducidad:lote.caducidad || "",clave,activo:estadoCompra[clave]?.activo || false};
+    lote.cantidad--;
+    producto.lotes=producto.lotes.filter(l=>l.cantidad>0);
+    if(!producto.lotes.length) producto.lotes.push({cantidad:0,caducidad:""});
+    saveProd();
+    guardarEstadoCompra();
+    refrescarVista();
+    document.getElementById("textoDeshacer").textContent="Retirada 1 unidad de "+producto.nombre;
+    document.getElementById("avisoDeshacer").classList.remove("oculto");
+    temporizadorDeshacer=setTimeout(cancelarDeshacer,10000);
+}
+function cancelarDeshacer(){
+    if(temporizadorDeshacer) clearTimeout(temporizadorDeshacer);
+    temporizadorDeshacer=null;
+    ultimaRetirada=null;
+    document.getElementById("avisoDeshacer").classList.add("oculto");
+}
+function deshacerRetirada(){
+    const u=ultimaRetirada;
+    cancelarDeshacer();
+    if(!u || !productos.includes(u.producto)) return;
+    const p=u.producto;
+    p.lotes=p.lotes.filter(l=>l.cantidad>0);
+    const l=p.lotes.find(l=>l.caducidad===u.caducidad);
+    if(l) l.cantidad++;
+    else p.lotes.push({cantidad:1,caducidad:u.caducidad});
+    if(estadoCompra[u.clave]) estadoCompra[u.clave].activo=u.activo;
+    saveProd();
+    guardarEstadoCompra();
+    refrescarVista();
+}
+
+// Compras parciales: la lista no incrementa stock; el alta sí.
+function abrirCompra(){
+    pant("compra");
+    mostrarCompra();
+}
+function elementoCompra(tag,texto,clase){
+    const e=document.createElement(tag);
+    if(texto!==undefined) e.textContent=texto;
+    if(clase) e.className=clase;
+    return e;
+}
+function botonCompra(texto,accion,clase){
+    const b=elementoCompra("button",texto,clase);
+    b.type="button"; b.onclick=accion; return b;
+}
+function bloqueCompra(clave,modo){
+    const r=estadoCompra[clave], n=necesidadCompra(clave);
+    const grupo=productosGrupo(clave);
+    const fila=elementoCompra("div",undefined,"compra-fila");
+    const header=elementoCompra("div",undefined,"compra-cabecera");
+    header.append(elementoCompra("strong",r.nombre || nombreGrupo(clave)),elementoCompra("span",modo==="pendiente" ? n.pendiente+" ud." : n.compradas+" ud.","compra-cifra"));
+    fila.append(header);
+    const ubicaciones=[...new Set(grupo.map(p=>p.localizacion))].join(" · ");
+    const partes=[];
+    if(ubicaciones) partes.push(ubicaciones);
+    partes.push("Stock real: "+n.stock);
+    if(r.min!==null && r.max!==null) partes.push("Mín. "+r.min+" · Máx. "+r.max);
+    if(modo==="pendiente" && n.compradas) partes.push("Ya compradas: "+n.compradas);
+    if(modo==="compradas" && n.pendiente) partes.push("Aún faltan: "+n.pendiente);
+    if(r.manual) partes.push("Petición manual: "+r.manual);
+    fila.append(elementoCompra("div",partes.join(" | "),"compra-detalle"));
+    const acciones=elementoCompra("div",undefined,"compra-acciones");
+    if(modo==="pendiente"){
+        acciones.append(botonCompra("+ 1 comprada",()=>marcarCompra(clave,1)));
+        if(n.pendiente>1) acciones.append(botonCompra("Comprar todas",()=>marcarCompra(clave,n.pendiente),"secundario"));
+        if(r.manual) acciones.append(botonCompra("Quitar petición manual",()=>quitarManual(clave),"boton-texto"));
+    }else{
+        acciones.append(botonCompra("− 1 comprada",()=>marcarCompra(clave,-1),"secundario"));
+        acciones.append(botonCompra("Dar de alta",()=>abrirAltaCompra(clave)));
+    }
+    fila.append(acciones);
+    return fila;
+}
+function mostrarCompra(){
+    reconciliarCompra();
+    const pendientes=document.getElementById("pendientesCompra"), comprados=document.getElementById("compradosCompra");
+    pendientes.replaceChildren(); comprados.replaceChildren();
+    const claves=Object.keys(estadoCompra).sort((a,b)=>nombreGrupo(a).localeCompare(nombreGrupo(b),"es"));
+    const listaP=claves.filter(k=>necesidadCompra(k).pendiente>0);
+    const listaC=claves.filter(k=>necesidadCompra(k).compradas>0);
+    document.getElementById("resumenCompra").textContent=listaP.length+" productos pendientes · "+listaC.length+" por guardar";
+    pendientes.append(elementoCompra("h2","Pendientes de comprar","grupo-compra"));
+    if(!listaP.length) pendientes.append(elementoCompra("p","No falta nada por comprar.","compra-vacio"));
+    listaP.forEach(k=>pendientes.append(bloqueCompra(k,"pendiente")));
+    comprados.append(elementoCompra("h2","Comprados · pendientes de guardar","grupo-compra"));
+    if(!listaC.length) comprados.append(elementoCompra("p","No hay unidades compradas pendientes de alta.","compra-vacio"));
+    listaC.forEach(k=>comprados.append(bloqueCompra(k,"compradas")));
+    const dl=document.getElementById("catalogoCompra");
+    dl.replaceChildren();
+    [...new Set(productos.map(p=>p.nombre))].sort((a,b)=>a.localeCompare(b,"es")).forEach(n=>{
+        const o=document.createElement("option"); o.value=n; dl.append(o);
+    });
+}
+function marcarCompra(clave,cambio){
+    const r=estadoCompra[clave];
+    if(!r) return;
+    const n=necesidadCompra(clave);
+    if(cambio>0 && cambio>n.pendiente || cambio<0 && -cambio>n.compradas) return;
+    cancelarDeshacer();
+    r.compradas+=cambio;
+    guardarEstadoCompra(); mostrarCompra();
+}
+function anadirCompraManual(){
+    const input=document.getElementById("nombreCompraManual");
+    const unidades=document.getElementById("cantidadCompraManual");
+    const nombre=input.value.trim(), cantidad=Number(unidades.value);
+    if(!nombre || !Number.isSafeInteger(cantidad) || cantidad<1){ alert("Escribe un producto y una cantidad entera mayor que cero.");return; }
+    const coincidencias=[...new Set(productos.filter(p=>claveNombre(p.nombre)===claveNombre(nombre)).map(claveProducto))];
+    if(coincidencias.length>1){ alert("Hay varios productos con ese nombre. Escribe un nombre más específico.");return; }
+    const clave=coincidencias[0] || claveNombre(nombre);
+    cancelarDeshacer();
+    const r=obtenerRegla(clave,nombre);
+    r.manual=(r.manual || 0)+cantidad;
+    input.value=""; unidades.value=1;
+    guardarEstadoCompra(); mostrarCompra();
+}
+function quitarManual(clave){
+    const r=estadoCompra[clave];
+    if(!r || !r.manual) return;
+    cancelarDeshacer();
+    r.manual=0;
+    guardarEstadoCompra(); mostrarCompra();
+}
+function abrirAltaCompra(clave){
+    const r=estadoCompra[clave];
+    if(!r || !r.compradas) return;
+    if(!localizaciones.length){
+        alert("Crea una localización antes de guardar el producto."); inicio(); return;
+    }
+    const grupo=productosGrupo(clave);
+    abrirProducto();
+    document.getElementById("nombreProd").value=nombreGrupo(clave);
+    document.getElementById("cantidad").value=r.compradas;
+    document.getElementById("caducidad").value="";
+    document.getElementById("caducidadMes").value="";
+    const p=grupo.find(x=>x.codigoBarras) || grupo[0];
+    if(p){
+        document.getElementById("codigoBarras").value=p.codigoBarras || "";
+        document.getElementById("selectorLoc").value=p.localizacion;
+    }
+}
+
+// Lector de consumo separado: no se modifica el lector de altas de la v12.
+let lectorConsumo=null;
+let inicioLectorConsumo=null;
+let cierreLectorConsumo=null;
+let turnoConsumo=0;
+function abrirConsumo(){
+    pant("consumir");
+    document.getElementById("codigoConsumo").value="";
+    document.getElementById("estadoConsumo").textContent="";
+    document.getElementById("resultadosConsumo").replaceChildren();
+}
+async function iniciarEscanerConsumo(){
+    if(lectorConsumo || cierreLectorConsumo) return;
+    const box=document.getElementById("scannerConsumoBox"), estado=document.getElementById("estadoConsumo");
+    box.classList.remove("oculto");
+    estado.textContent="Abriendo cámara…";
+    const turno=++turnoConsumo;
+    let leido=false;
+    try{
+        const lector=new Html5Qrcode("readerConsumo");
+        lectorConsumo=lector;
+        inicioLectorConsumo=lector.start({facingMode:"environment"},{fps:10,qrbox:{width:280,height:140},aspectRatio:1.777778},async codigo=>{
+            if(leido || turno!==turnoConsumo || lectorConsumo!==lector) return;
+            leido=true;
+            document.getElementById("codigoConsumo").value=codigo;
+            await cerrarEscanerConsumo();
+            if(!document.getElementById("consumir").classList.contains("oculto")) buscarCodigoConsumo();
+        },()=>{});
+        await inicioLectorConsumo;
+        if(turno===turnoConsumo && !leido) estado.textContent="Apunta al código de barras.";
+    }catch(error){
+        if(turno===turnoConsumo){
+            estado.textContent="No se pudo abrir la cámara. Comprueba el permiso o escribe el código.";
+            await cerrarEscanerConsumo();
+        }
+    }
+}
+async function cerrarEscanerConsumo(){
+    const box=document.getElementById("scannerConsumoBox");
+    box.classList.add("oculto");
+    ++turnoConsumo;
+    if(cierreLectorConsumo) return cierreLectorConsumo;
+    if(!lectorConsumo) return;
+    const lector=lectorConsumo, inicio=inicioLectorConsumo;
+    lectorConsumo=null; inicioLectorConsumo=null;
+    cierreLectorConsumo=(async ()=>{
+        try{await inicio; await lector.stop();}catch(e){}
+        try{await lector.clear();}catch(e){}
+    })();
+    await cierreLectorConsumo;
+    cierreLectorConsumo=null;
+}
+async function buscarCodigoConsumoManual(){
+    await cerrarEscanerConsumo();
+    if(!document.getElementById("consumir").classList.contains("oculto")) buscarCodigoConsumo();
+}
+function buscarCodigoConsumo(){
+    const codigo=document.getElementById("codigoConsumo").value.trim();
+    const estado=document.getElementById("estadoConsumo");
+    if(!codigo){estado.textContent="Introduce o escanea un código de barras.";return;}
+    const hay=productos.some(p=>String(p.codigoBarras || "")===codigo);
+    estado.textContent=hay ? "Pulsa − en la localización correspondiente." : "Código no encontrado en tu alacena. También puedes buscar por nombre desde el inicio.";
+    mostrarProductosLocalizacion("consumo");
+}
+document.getElementById("codigoConsumo").addEventListener("keydown",event=>{if(event.key==="Enter") buscarCodigoConsumoManual();});
+
+
+inicializarClavesCompra();
 mostrarLoc();
 
 </script>

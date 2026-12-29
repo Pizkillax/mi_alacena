@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Mi Alacena</title>
-    <meta id="versionAlacena" name="mi-alacena-version" content="13.3">
+    <meta id="versionAlacena" name="mi-alacena-version" content="13.3.1">
 
     <style>
         *{box-sizing:border-box}
@@ -396,8 +396,12 @@
         .editar-lote-v133{border:1px solid #e3e1d8;border-radius:12px;padding:12px;margin:12px 0;display:grid;gap:8px}
         .editar-lote-v133 .contador-unidades{justify-content:flex-start}
         .editar-lote-v133 .boton-texto{justify-self:end}
-        .bloque-copia-v133{padding:14px 0;border-top:1px solid #e3e1d8;margin-top:12px}
-        .bloque-copia-v133 .grande{margin-top:8px}
+        #dialogCopia133 .grande{margin:8px 0}
+        #dialogCopia133 .copia-restaurar{background:#fff;color:#437553;border:1px solid #437553}
+        #dialogCopia133 .copia-ultima{text-align:center;margin:14px 0;font-size:13px;color:#777}
+        #dialogCopia133 #estadoCopia133:empty{display:none}
+        #dialogCopia133 #cerrarCopia133{display:block;margin:10px auto 0}
+        #dialogCopia133 #opcionesRestaurar134{border-top:1px solid #e3e1d8;margin-top:12px;padding-top:8px}
     </style>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -670,22 +674,17 @@
 
     <dialog id="dialogCopia133">
         <h2>Copia de seguridad</h2>
-        <p class="sub">Guarda el inventario, las fotos, caducidades y compras en un archivo JSON. Puedes guardarlo en iCloud Drive desde Archivos.</p>
-        <button id="prepararCopia133" class="grande" type="button" onclick="prepararCopiaV133()">Crear copia completa</button>
-        <button id="guardarCopia133" class="grande secundario" type="button" disabled onclick="guardarArchivoCopiaV133(copiaPreparadaV133)">Guardar copia en Archivos</button>
-        <div class="bloque-copia-v133">
-            <h3>Restaurar una copia</h3>
-            <p class="compra-detalle">Elige un archivo de Mi Alacena. Podrás revisar su contenido antes de reemplazar los datos actuales.</p>
-            <input id="archivoCopia133" type="file" accept=".json,application/json" class="oculto" onchange="seleccionarCopiaV133(event)">
-            <button type="button" id="elegirCopia133" class="grande" onclick="document.getElementById('archivoCopia133').click()">Elegir archivo</button>
-            <div id="previaCopia133" class="oculto">
-                <p id="resumenCopia133" class="compra-detalle"></p>
-                <button type="button" id="guardarPrevia133" class="grande secundario" onclick="guardarArchivoCopiaV133(copiaPreviaV133,true)">Guardar copia de los datos actuales</button>
-                <button type="button" id="restaurarCopia133" class="grande" disabled onclick="restaurarCopiaV133()">Restaurar copia</button>
-            </div>
+        <button id="guardarCopia133" class="grande" type="button" onclick="guardarCopiaDirecta134()">Guardar copia</button>
+        <button id="restaurarCopia133" class="grande copia-restaurar" type="button" onclick="elegirRestaurar134()">Restaurar copia</button>
+        <input id="archivoCopia133" type="file" accept=".json,application/json" class="oculto" onchange="seleccionarCopiaV133(event)">
+        <div id="opcionesRestaurar134" class="oculto">
+            <button type="button" id="elegirCopia133" class="grande" onclick="elegirArchivo134()">Elegir archivo</button>
+            <button type="button" id="recuperarPrevia134" class="grande secundario" onclick="recuperarPrevia134()">Recuperar copia anterior</button>
+            <button type="button" class="boton-texto" onclick="document.getElementById('opcionesRestaurar134').classList.add('oculto')">Cancelar</button>
         </div>
+        <p id="ultimaCopia134" class="copia-ultima"></p>
         <p id="estadoCopia133" class="compra-detalle" role="status" aria-live="polite"></p>
-        <button type="button" class="grande secundario" id="cerrarCopia133" onclick="document.getElementById('dialogCopia133').close()">Cerrar</button>
+        <button type="button" class="boton-texto" id="cerrarCopia133" onclick="document.getElementById('dialogCopia133').close()">Cerrar</button>
     </dialog>
     <dialog id="dialogEditar133">
         <h2>Editar producto</h2>
@@ -2723,8 +2722,9 @@ function iniciarVersionAlacena(){
 const FORMATO_COPIA_V133=1;
 const CLAVES_COPIA_V133=["localizaciones","productos",CLAVE_ESTADO_COMPRA,"miAlacenaMostrarAgotadosV131"];
 let operacionV133=false;
-let copiaPreparadaV133=null, copiaImportadaV133=null, copiaPreviaV133=null;
-let copiaPreviaGuardadaV133=false;
+let copiaPreparadaV133=null, copiaPreviaV133=null;
+let dbSeguridad134=null;
+const CLAVE_ULTIMA_COPIA134="miAlacenaUltimaExportacion134";
 let edicionV133=null;
 const el133=id=>document.getElementById(id);
 const clonarV133=x=>JSON.parse(JSON.stringify(x));
@@ -2826,35 +2826,80 @@ function resumenCopiaV133(c){
     const compras=Object.values(c.compras).filter(r=>r.manual||r.compradas||r.activo).length;
     return c.localizaciones.length+" armarios · "+referencias+" productos · "+unidades+" unidades · "+fotos+" fotos · "+compras+" registros de compra"+(remotas?" · "+remotas+" fotos necesitan Internet":"");
 }
+// La copia de recuperación automática vive en una base propia, separada de
+// las fotos y del inventario. Nunca se exporta ni se borra al restaurar JSON.
+function abrirSeguridad134(){
+    if(dbSeguridad134)return dbSeguridad134;
+    dbSeguridad134=new Promise((resolve,reject)=>{
+        const req=indexedDB.open("MiAlacenaSeguridad",1);
+        req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("copias"))req.result.createObjectStore("copias");};
+        req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();dbSeguridad134=null;};resolve(db);};
+        req.onerror=()=>reject(req.error||Error("No se pudo acceder a la copia de recuperación."));
+        req.onblocked=()=>reject(Error("No se pudo abrir la copia de recuperación."));
+    }).catch(e=>{dbSeguridad134=null;throw e;});
+    return dbSeguridad134;
+}
+async function leerSeguridad134(){
+    const db=await abrirSeguridad134();
+    return new Promise((resolve,reject)=>{
+        const tx=db.transaction("copias","readonly");
+        const req=tx.objectStore("copias").get("anterior");
+        req.onsuccess=()=>resolve(req.result||null);
+        req.onerror=()=>reject(req.error||Error("No se pudo leer la copia de recuperación."));
+        tx.onabort=()=>reject(tx.error||Error("Lectura cancelada."));
+    });
+}
+async function guardarSeguridad134(c){
+    const db=await abrirSeguridad134();
+    return new Promise((resolve,reject)=>{
+        const tx=db.transaction("copias","readwrite");
+        tx.oncomplete=resolve;
+        tx.onerror=()=>reject(tx.error||Error("No se pudo guardar la copia de recuperación."));
+        tx.onabort=()=>reject(tx.error||Error("No se pudo guardar la copia de recuperación."));
+        try{tx.objectStore("copias").put(c,"anterior");}
+        catch(e){try{tx.abort();}catch(_){}reject(e);}
+    });
+}
 function bloquearCopiaV133(valor){
     operacionV133=valor;
-    ["prepararCopia133","guardarCopia133","elegirCopia133","guardarPrevia133","restaurarCopia133","cerrarCopia133"].forEach(id=>el133(id).disabled=valor);
-    if(!valor){
-        el133("guardarCopia133").disabled=!copiaPreparadaV133;
-        el133("guardarPrevia133").disabled=!copiaPreviaV133;
-        el133("restaurarCopia133").disabled=!copiaImportadaV133||!copiaPreviaGuardadaV133;
-    }
+    ["guardarCopia133","restaurarCopia133","elegirCopia133","recuperarPrevia134","cerrarCopia133"].forEach(id=>el133(id).disabled=valor);
 }
-function abrirCopiaV133(){
+function pintarUltimaCopia134(){
+    let fecha=null;
+    try{fecha=localStorage.getItem(CLAVE_ULTIMA_COPIA134);}catch(_){}
+    el133("ultimaCopia134").textContent=fecha&&Number.isFinite(Date.parse(fecha))?
+        "Última exportación: "+new Date(fecha).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"}):"";
+}
+function marcarExportacion134(){
+    try{localStorage.setItem(CLAVE_ULTIMA_COPIA134,new Date().toISOString());}catch(_){}
+    pintarUltimaCopia134();
+}
+async function abrirCopiaV133(){
     if(operacionV133)return;
-    copiaPreparadaV133=copiaImportadaV133=copiaPreviaV133=null;
-    copiaPreviaGuardadaV133=false;
-    el133("resumenCopia133").textContent="";
+    copiaPreparadaV133=copiaPreviaV133=null;
     el133("estadoCopia133").textContent="";
-    el133("previaCopia133").classList.add("oculto");
-    bloquearCopiaV133(false);
+    el133("opcionesRestaurar134").classList.add("oculto");
+    pintarUltimaCopia134();
     el133("dialogAjustesInicio").close();
     el133("dialogCopia133").showModal();
+    await prepararCopiaV133();
 }
 async function prepararCopiaV133(){
     if(operacionV133)return;
-    copiaPreparadaV133=null;
     bloquearCopiaV133(true);
-    el133("estadoCopia133").textContent="Preparando la copia completa…";
+    copiaPreparadaV133=null;
+    el133("estadoCopia133").textContent="Preparando…";
     try{
+        // La lectura asíncrona de IndexedDB ocurre al abrir el diálogo,
+        // antes del toque que debe activar el menú Compartir de iOS.
+        // No se permiten cambios del inventario mientras el diálogo está abierto.
         copiaPreparadaV133=await construirCopiaV133();
-        el133("estadoCopia133").textContent=resumenCopiaV133(copiaPreparadaV133)+". Pulsa Guardar copia y elige Guardar en Archivos.";
-    }catch(e){el133("estadoCopia133").textContent="No se ha podido preparar una copia completa. "+e.message;}
+        el133("estadoCopia133").textContent="";
+    }catch(e){el133("estadoCopia133").textContent="No se pudo preparar la copia. Pulsa Guardar copia para reintentar.";}
+    try{
+        const previa=await leerSeguridad134();
+        copiaPreviaV133=previa?validarCopiaV133(previa):null;
+    }catch(_){copiaPreviaV133=null;}
     finally{bloquearCopiaV133(false);}
 }
 function nombreArchivoCopiaV133(c,previa){
@@ -2862,19 +2907,31 @@ function nombreArchivoCopiaV133(c,previa){
     const pad=n=>String(n).padStart(2,"0");
     return "Mi_Alacena_"+(previa?"antes_de_restaurar_":"")+fecha.getFullYear()+"-"+pad(fecha.getMonth()+1)+"-"+pad(fecha.getDate())+"_"+pad(fecha.getHours())+pad(fecha.getMinutes())+pad(fecha.getSeconds())+".json";
 }
-async function guardarArchivoCopiaV133(c,previa=false){
+async function guardarCopiaDirecta134(){
+    if(operacionV133)return;
+    if(!copiaPreparadaV133){
+        await prepararCopiaV133();
+        if(!copiaPreparadaV133)return;
+        // La vía normal queda preparada al abrir. Si se recupera de un
+        // error de lectura, el toque siguiente conserva la activación iOS.
+        el133("estadoCopia133").textContent="Copia preparada. Pulsa Guardar copia.";
+        return;
+    }
+    await guardarArchivoCopiaV133(copiaPreparadaV133);
+}
+async function guardarArchivoCopiaV133(c){
     if(!c||operacionV133)return false;
     bloquearCopiaV133(true);
     try{
-        const nombre=nombreArchivoCopiaV133(c,previa);
+        const nombre=nombreArchivoCopiaV133(c,false);
         const contenido=JSON.stringify(c);
         let archivo;
         if(typeof File==="function")archivo=new File([contenido],nombre,{type:"application/json"});
         if(archivo&&typeof navigator.share==="function"&&typeof navigator.canShare==="function"&&navigator.canShare({files:[archivo]})){
             try{
                 await navigator.share({files:[archivo],title:"Copia de Mi Alacena"});
-                if(previa)copiaPreviaGuardadaV133=true;
-                el133("estadoCopia133").textContent="Copia compartida. Comprueba que se ha guardado en Archivos.";
+                marcarExportacion134();
+                el133("estadoCopia133").textContent="Comprueba que has guardado el archivo.";
                 return true;
             }catch(e){if(e?.name==="AbortError"){el133("estadoCopia133").textContent="Guardado cancelado.";return false;}}
         }
@@ -2882,31 +2939,43 @@ async function guardarArchivoCopiaV133(c,previa=false){
         const enlace=elementoCompra("a");enlace.href=href;enlace.download=nombre;
         document.body.append(enlace);enlace.click();enlace.remove();
         setTimeout(()=>URL.revokeObjectURL(href),60000);
-        if(previa)copiaPreviaGuardadaV133=true;
-        el133("estadoCopia133").textContent="Descarga solicitada. Comprueba que el archivo está en Archivos.";
+        marcarExportacion134();
+        el133("estadoCopia133").textContent="Descarga solicitada. Comprueba el archivo.";
         return true;
     }catch(e){el133("estadoCopia133").textContent="No se pudo guardar la copia. "+e.message;return false;}
     finally{bloquearCopiaV133(false);}
 }
+function elegirArchivo134(){
+    if(operacionV133)return;
+    el133("opcionesRestaurar134").classList.add("oculto");
+    el133("archivoCopia133").click();
+}
+function elegirRestaurar134(){
+    if(operacionV133)return;
+    if(copiaPreviaV133){
+        el133("recuperarPrevia134").textContent="Recuperar copia anterior";
+        el133("opcionesRestaurar134").classList.remove("oculto");
+    }else elegirArchivo134();
+}
+async function recuperarPrevia134(){
+    if(operacionV133||!copiaPreviaV133)return;
+    el133("opcionesRestaurar134").classList.add("oculto");
+    await restaurarCopiaV133(copiaPreviaV133);
+}
 async function seleccionarCopiaV133(event){
     const archivo=event.target.files?.[0];event.target.value="";
     if(!archivo||operacionV133)return;
-    copiaImportadaV133=copiaPreviaV133=null;
-    copiaPreviaGuardadaV133=false;
-    el133("previaCopia133").classList.add("oculto");
     bloquearCopiaV133(true);
     el133("estadoCopia133").textContent="Comprobando archivo…";
+    let c=null;
     try{
         if(archivo.size>250*1024*1024)throw Error("La copia es demasiado grande para importarla aquí.");
-        const c=validarCopiaV133(JSON.parse(await archivo.text()));
-        copiaPreviaV133=await construirCopiaV133();
-        copiaImportadaV133=c;
-        el133("resumenCopia133").textContent="Copia del "+new Date(c.fecha).toLocaleString("es-ES")+" · "+resumenCopiaV133(c);
-        el133("previaCopia133").classList.remove("oculto");
-        el133("estadoCopia133").textContent="Archivo comprobado. Todavía no se ha cambiado ningún dato.";
+        c=validarCopiaV133(JSON.parse(await archivo.text()));
     }catch(e){el133("estadoCopia133").textContent="No se puede restaurar. "+e.message;}
     finally{bloquearCopiaV133(false);}
+    if(c)await restaurarCopiaV133(c);
 }
+
 // Se guardan únicamente las cuatro claves propias; nunca se limpia localStorage.
 // La escritura de fotos se hace en una sola transacción IndexedDB. Si falla,
 // se restablecen los valores anteriores de localStorage.
@@ -2939,18 +3008,29 @@ async function aplicarDatosV133(datos,fotosNuevas=null){
     nuevoManualV131=false;
     sincronizarAgotadosV131();
 }
-async function restaurarCopiaV133(){
-    if(!copiaImportadaV133||!copiaPreviaGuardadaV133||operacionV133)return;
-    if(!confirm("La restauración REEMPLAZARÁ el inventario, las fotos y la lista de compra actuales.\n\nComprueba que has guardado la copia previa en Archivos.\n\n¿Confirmas que quieres reemplazar todos los datos?"))return;
+async function restaurarCopiaV133(copia){
+    if(!copia||operacionV133)return;
+    validarCopiaV133(copia);
+    const fecha=new Date(copia.fecha).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"});
+    if(!confirm("Restaurar la copia del "+fecha+"?\n"+resumenCopiaV133(copia)+"\n\nSe reemplazarán los datos actuales. Se guardará una copia de recuperación automáticamente.")){
+        el133("estadoCopia133").textContent="Restauración cancelada.";
+        return;
+    }
     bloquearCopiaV133(true);
     el133("estadoCopia133").textContent="Restaurando…";
     let ok=false;
     try{
-        const c=clonarV133(copiaImportadaV133);
+        const c=clonarV133(copia);
+        // Detiene trabajos de fotos pendientes para que no escriban datos
+        // antiguos durante el cambio de inventario.
+        invalidarFotosV133();
+        const previa=await construirCopiaV133();
+        // La restauración nunca comienza si no se ha guardado la copia previa.
+        await guardarSeguridad134(previa);
+        copiaPreviaV133=previa;
         await aplicarDatosV133(c,c.fotos);
-        copiaImportadaV133=copiaPreparadaV133=copiaPreviaV133=null;ok=true;
-        el133("previaCopia133").classList.add("oculto");
-        el133("estadoCopia133").textContent="Copia restaurada correctamente. "+resumenCopiaV133(c);
+        copiaPreparadaV133={...c,version:VERSION_ALACENA,fecha:new Date().toISOString()};ok=true;
+        el133("estadoCopia133").textContent="Copia restaurada.";
         el133("buscarGeneral").value="";
         el133("buscarArmario").value="";
     }catch(e){el133("estadoCopia133").textContent="No se completó la restauración. "+e.message;}

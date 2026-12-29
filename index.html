@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Mi Alacena</title>
-    <meta id="versionAlacena" name="mi-alacena-version" content="13.5">
+    <meta id="versionAlacena" name="mi-alacena-version" content="13.5.1">
 
     <style>
         *{box-sizing:border-box}
@@ -901,7 +901,7 @@ function pant(id){
 
     if(id !== "consumir") cerrarEscanerConsumo();
     if(id !== "nuevoProducto"){
-        if(reconocimientoFecha) reiniciarVozFecha();
+        if(vozPendiente1351()) reiniciarVozFecha();
         if(camarasV135.alta.sesion) cerrarEscaner();
     }
     ["principal","nuevoProducto","verLoc","consumir","compra","caducidades"].forEach(function(x){
@@ -966,6 +966,8 @@ function abrirProducto(){
 
 
 function guardarProd(){
+
+    if(vozPendiente1351()) reiniciarVozFecha();
 
     let nombre =
         document.getElementById("nombreProd").value.trim();
@@ -1625,8 +1627,78 @@ async function codigoLeido(codigo){
 
 
 
+// v13.5.1: el motor se mantiene ocupado hasta recibir su evento end.
 let reconocimientoFecha = null;
 let plazoVoz135 = null;
+let reinicioVoz1351 = null;
+
+function vozPendiente1351(){return reconocimientoFecha!==null||reinicioVoz1351!==null;}
+function cancelarReinicioVoz1351(){
+    if(reinicioVoz1351!==null){clearTimeout(reinicioVoz1351);reinicioVoz1351=null;}
+}
+function borrarPlazoVoz1351(){
+    if(plazoVoz135!==null){clearTimeout(plazoVoz135);plazoVoz135=null;}
+}
+function vozEnReposo1351(){
+    document.getElementById("detenerVoz135").classList.add("oculto");
+    document.getElementById("btnDictar135").textContent="🎙️ Dictar fecha";
+}
+function solicitarCierreVoz1351(sesion){
+    if(reconocimientoFecha!==sesion) return;
+    sesion.acepta=false;
+    borrarPlazoVoz1351();
+    if(sesion.cerrando) return;
+    sesion.cerrando=true;
+    // Primero stop(): permite terminar sin interrumpir bruscamente el servicio.
+    // Si el navegador no confirma end, abort() es el último intento de cierre.
+    sesion.plazoCierre=setTimeout(()=>{
+        if(reconocimientoFecha!==sesion) return;
+        sesion.plazoCierre=setTimeout(()=>{
+            if(reconocimientoFecha!==sesion) return;
+            sesion.plazoCierre=null;sesion.cerrando=false;sesion.repetir=false;
+            // No arrancar otro micrófono sin confirmación: permitir entrada manual.
+            if(!sesion.oculta){
+                document.getElementById("estadoFecha").textContent="El servicio de voz no confirma el cierre. Puedes introducir la fecha a mano o intentar cerrar el dictado de nuevo.";
+                vozEnReposo1351();
+            }
+        },1500);
+        try{sesion.voz.abort();}catch(e){}
+    },1500);
+    try{sesion.voz.stop();}catch(e){/* Esperar end o usar abort como respaldo. */}
+}
+function confirmarFinVoz1351(sesion){
+    if(reconocimientoFecha!==sesion) return;
+    borrarPlazoVoz1351();
+    if(sesion.plazoCierre!==null){clearTimeout(sesion.plazoCierre);sesion.plazoCierre=null;}
+    reconocimientoFecha=null;
+    if(sesion.oculta) return;
+    vozEnReposo1351();
+    if(sesion.repetir){
+        // Devolver el control al navegador antes de iniciar la nueva sesión.
+        reinicioVoz1351=setTimeout(()=>{
+            reinicioVoz1351=null;
+            if(!document.getElementById("nuevoProducto").classList.contains("oculto")&&!reconocimientoFecha) iniciarDictado1351();
+        },0);
+    }else if(sesion.acepta){
+        document.getElementById("estadoFecha").textContent="No se ha detectado una fecha. Puedes repetir.";
+    }
+}
+function reiniciarVozFecha(){
+    cancelarReinicioVoz1351();
+    const sesion=reconocimientoFecha;
+    if(sesion){sesion.repetir=false;sesion.oculta=true;solicitarCierreVoz1351(sesion);}
+    vozEnReposo1351();
+    document.getElementById("vozFechaBox").classList.add("oculto");
+    document.getElementById("estadoFecha").textContent="";
+    document.getElementById("fechaDetectada").textContent="";
+}
+function cancelarDictado135(){
+    cancelarReinicioVoz1351();
+    const sesion=reconocimientoFecha;
+    if(sesion){sesion.repetir=false;solicitarCierreVoz1351(sesion);}
+    document.getElementById("estadoFecha").textContent="Dictado detenido. Puedes repetir o introducir la fecha a mano.";
+    vozEnReposo1351();
+}
 
 function cambiarPrecisionFecha(){
     const mes = document.getElementById("precisionFecha").value === "mes";
@@ -1637,25 +1709,6 @@ function cambiarPrecisionFecha(){
     if(mes){ diaInput.value = ""; } else { mesInput.value = ""; }
 }
 
-// Invalidar la sesión antes de abortar: ni un resultado tardío ni un evento de error pueden cambiar la fecha.
-function finalizarVoz135(mensaje){
-    const anterior=reconocimientoFecha;
-    reconocimientoFecha=null;
-    if(plazoVoz135!==null){clearTimeout(plazoVoz135);plazoVoz135=null;}
-    document.getElementById("detenerVoz135").classList.add("oculto");
-    document.getElementById("btnDictar135").textContent="🎙️ Dictar fecha";
-    if(anterior){try{anterior.abort();}catch(e){try{anterior.stop();}catch(e2){}}}
-    if(mensaje!==undefined) document.getElementById("estadoFecha").textContent=mensaje;
-}
-function reiniciarVozFecha(){
-    finalizarVoz135();
-    document.getElementById("vozFechaBox").classList.add("oculto");
-    document.getElementById("estadoFecha").textContent="";
-    document.getElementById("fechaDetectada").textContent="";
-}
-function cancelarDictado135(){
-    finalizarVoz135("Dictado detenido. Puedes repetir o introducir la fecha a mano.");
-}
 function interpretarFechaVoz(texto){
     const meses="enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" ");
     const numeros="cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve".split(" ");
@@ -1689,20 +1742,37 @@ function interpretarFechaVoz(texto){
     return {precision:dia===null?"mes":"dia",iso:anio+"-"+mm+(dd?"-"+dd:""),mostrar:(dd?dd+"/":"")+mm+"/"+anio};
 }
 function dictarFecha(){
-    reiniciarVozFecha();
+    cancelarReinicioVoz1351();
+    const sesion=reconocimientoFecha;
+    if(sesion){
+        // Repetir: cancelar resultados de la sesión anterior, cerrarla y esperar end.
+        sesion.oculta=false;sesion.repetir=true;
+        document.getElementById("vozFechaBox").classList.remove("oculto");
+        document.getElementById("fechaDetectada").textContent="";
+        document.getElementById("estadoFecha").textContent="Cerrando el dictado anterior…";
+        document.getElementById("btnDictar135").textContent="🎙️ Repetir dictado";
+        document.getElementById("detenerVoz135").classList.remove("oculto");
+        solicitarCierreVoz1351(sesion);
+        return;
+    }
+    iniciarDictado1351();
+}
+function iniciarDictado1351(){
+    if(reconocimientoFecha) return;
     const box=document.getElementById("vozFechaBox"),estado=document.getElementById("estadoFecha"),detectada=document.getElementById("fechaDetectada");
-    box.classList.remove("oculto");
+    box.classList.remove("oculto");estado.textContent="";detectada.textContent="";
     const Motor=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!Motor){estado.textContent="Este navegador no permite el dictado directo. Introduce la fecha manualmente.";return;}
+    if(!Motor){vozEnReposo1351();estado.textContent="Este navegador no permite el dictado directo. Introduce la fecha manualmente.";return;}
     let voz;
     try{voz=new Motor();voz.lang="es-ES";voz.continuous=false;voz.interimResults=false;try{voz.maxAlternatives=5;}catch(e){}}
-    catch(e){estado.textContent="No se pudo iniciar el dictado. Introduce la fecha manualmente.";return;}
-    reconocimientoFecha=voz;
+    catch(e){vozEnReposo1351();estado.textContent="No se pudo iniciar el dictado. Introduce la fecha manualmente.";return;}
+    const sesion={voz,acepta:true,cerrando:false,repetir:false,oculta:false,plazoCierre:null};
+    reconocimientoFecha=sesion;
     estado.textContent="Escuchando… Di la fecha.";
     document.getElementById("btnDictar135").textContent="🎙️ Repetir dictado";
     document.getElementById("detenerVoz135").classList.remove("oculto");
     voz.onresult=function(e){
-        if(reconocimientoFecha!==voz) return;
+        if(reconocimientoFecha!==sesion||!sesion.acepta) return;
         const textos=[];
         for(let i=Number(e.resultIndex)||0;i<e.results.length;i++){
             const resultado=e.results[i];
@@ -1712,7 +1782,11 @@ function dictarFecha(){
         if(!textos.length) return;
         let texto=textos[0],fecha=null;
         for(const alternativa of textos){const interpretada=interpretarFechaVoz(alternativa);if(interpretada){texto=alternativa;fecha=interpretada;break;}}
-        finalizarVoz135("He oído: "+texto);
+        // Guardar el resultado, pero no abortar ni declarar libre el servicio.
+        // continuous=false permite que termine naturalmente; onend confirma el cierre.
+        sesion.acepta=false;
+        estado.textContent="He oído: "+texto;
+        vozEnReposo1351();
         if(!fecha){detectada.textContent="Fecha no reconocida. Repite o introdúcela manualmente.";return;}
         document.getElementById("precisionFecha").value=fecha.precision;
         cambiarPrecisionFecha();
@@ -1720,24 +1794,35 @@ function dictarFecha(){
         detectada.textContent="Fecha: "+fecha.mostrar+". Compruébala antes de guardar.";
     };
     voz.onerror=function(e){
-        if(reconocimientoFecha!==voz) return;
+        if(reconocimientoFecha!==sesion||!sesion.acepta) return;
         const mensajes={"no-speech":"No se ha detectado voz. Puedes repetir.","not-allowed":"No hay permiso de micrófono. Introduce la fecha manualmente.","service-not-allowed":"El navegador no permite el dictado. Introduce la fecha manualmente.","audio-capture":"No se pudo acceder al micrófono.","network":"El servicio de dictado no está disponible. Puedes repetir o escribir la fecha."};
-        finalizarVoz135(mensajes[e?.error]||"No se pudo completar el dictado. Puedes repetir o introducir la fecha manualmente.");
+        estado.textContent=mensajes[e?.error]||"No se pudo completar el dictado. Puedes repetir o introducir la fecha manualmente.";
+        vozEnReposo1351();
+        solicitarCierreVoz1351(sesion);
     };
-    voz.onend=function(){if(reconocimientoFecha===voz) finalizarVoz135("No se ha detectado una fecha. Puedes repetir.");};
+    voz.onend=function(){confirmarFinVoz1351(sesion);};
     plazoVoz135=setTimeout(()=>{
-        if(reconocimientoFecha===voz) finalizarVoz135("No se recibió una respuesta en 10 segundos. Puedes repetir o introducir la fecha manualmente.");
+        if(reconocimientoFecha!==sesion) return;
+        if(sesion.acepta) estado.textContent="No se recibió una respuesta en 10 segundos. Puedes repetir o introducir la fecha manualmente.";
+        vozEnReposo1351();
+        solicitarCierreVoz1351(sesion);
     },10000);
-    try{voz.start();}catch(e){if(reconocimientoFecha===voz) finalizarVoz135("No se pudo iniciar el dictado. Introduce la fecha manualmente.");}
+    try{voz.start();}catch(e){
+        if(reconocimientoFecha===sesion){
+            sesion.acepta=false;sesion.repetir=false;
+            confirmarFinVoz1351(sesion);
+            estado.textContent="No se pudo iniciar el dictado. Introduce la fecha manualmente.";
+        }
+    }
 }
 for(const id of ["caducidad","caducidadMes","precisionFecha"]){
     for(const evento of ["focus","input","change"]){
         document.getElementById(id).addEventListener(evento,()=>{
-            if(reconocimientoFecha) reiniciarVozFecha();
+            if(vozPendiente1351()) reiniciarVozFecha();
         });
     }
 }
-window.addEventListener("pagehide",()=>{if(reconocimientoFecha) reiniciarVozFecha();});
+window.addEventListener("pagehide",()=>{if(vozPendiente1351()) reiniciarVozFecha();});
 
 document
     .getElementById("nombreLoc")

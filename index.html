@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Mi Alacena</title>
-    <meta id="versionAlacena" name="mi-alacena-version" content="13.5.1">
+    <meta id="versionAlacena" name="mi-alacena-version" content="13.5.2">
 
     <style>
         *{box-sizing:border-box}
@@ -413,6 +413,11 @@
         .confirmar-vaciado135{background:#a34848;color:white}
         #dialogVaciado135{max-height:calc(100% - 32px);overflow:auto}
         #dialogVaciado135 #estadoVaciado135:empty{display:none}
+        /* v13.5.2: solo la ventana temporal de diagnóstico de voz. */
+        #dialogDiagnosticoVoz1352{max-height:calc(100% - 32px);overflow:auto}
+        #registroVoz1352{width:100%;height:220px;resize:vertical;padding:10px;border:1px solid #ccc;border-radius:10px;background:#f6f4ef;color:#333;font:13px/1.45 monospace}
+        #dialogDiagnosticoVoz1352 .compra-detalle{margin:8px 0}
+        #dialogDiagnosticoVoz1352 .grande{margin:8px 0}
     </style>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -680,8 +685,20 @@
             <button type="button" onclick="document.getElementById('dialogAjustesInicio').close();buscarActualizacionAlacena()"><svg class="icono-inicio" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-13.6-5.7L4 8m0-4v4h4M4 13a8 8 0 0 0 13.6 5.7L20 16m0 4v-4h-4"/></svg><span>Buscar actualizaciones</span><svg class="icono-inicio" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         </div>
         <button type="button" class="grande" onclick="abrirCopiaV133()">Copia de seguridad</button>
+        <button type="button" class="grande" onclick="abrirDiagnosticoVoz1352()">Diagnóstico de voz</button>
         <button type="button" class="boton-texto accion-vaciado135" onclick="abrirVaciado135(true)">Restablecer aplicación</button>
         <button type="button" class="grande secundario" onclick="document.getElementById('dialogAjustesInicio').close()">Cerrar</button>
+    </dialog>
+    <dialog id="dialogDiagnosticoVoz1352">
+        <h2>Diagnóstico de voz</h2>
+        <div class="compra-detalle">Registro temporal de esta sesión de la app. Incluye texto reconocido y eventos técnicos, no audio. Cópialo antes de cerrar o recargar la app.</div>
+        <textarea id="registroVoz1352" readonly aria-label="Registro de diagnóstico de voz" rows="10"></textarea>
+        <div id="estadoDiagnosticoVoz1352" class="compra-detalle" role="status"></div>
+        <div class="acciones-dialogo">
+            <button type="button" class="secundario" onclick="limpiarDiagnosticoVoz1352()">Limpiar</button>
+            <button type="button" onclick="copiarDiagnosticoVoz1352()">Copiar registro</button>
+        </div>
+        <button type="button" class="grande secundario" onclick="document.getElementById('dialogDiagnosticoVoz1352').close()">Cerrar</button>
     </dialog>
     <dialog id="dialogGestionArmarios">
         <h2>Gestionar armarios</h2>
@@ -901,6 +918,7 @@ function pant(id){
 
     if(id !== "consumir") cerrarEscanerConsumo();
     if(id !== "nuevoProducto"){
+        if(vozPendiente1351()) registrarVoz1352("Salir del formulario ("+id+")",reconocimientoFecha);
         if(vozPendiente1351()) reiniciarVozFecha();
         if(camarasV135.alta.sesion) cerrarEscaner();
     }
@@ -948,6 +966,7 @@ function selector(){
 
 
 function abrirProducto(){
+    registrarVoz1352("Abrir formulario de producto",reconocimientoFecha);
 
     origenAltaCompraV131 = null;
     selector();
@@ -966,6 +985,7 @@ function abrirProducto(){
 
 
 function guardarProd(){
+    registrarVoz1352("Pulsar Guardar producto",reconocimientoFecha);
 
     if(vozPendiente1351()) reiniciarVozFecha();
 
@@ -1632,8 +1652,62 @@ let reconocimientoFecha = null;
 let plazoVoz135 = null;
 let reinicioVoz1351 = null;
 
+// v13.5.2: observación temporal. No llama a start/stop/abort ni gestiona sesiones.
+const historialVoz1352=[];
+const identificadoresVoz1352=new WeakMap();
+let contadorVoz1352=0;
+let descartadosVoz1352=0;
+function registrarVoz1352(evento,sesion=null,detalle=""){
+    try{
+        const id=sesion?identificadoresVoz1352.get(sesion):null;
+        const actual=reconocimientoFecha?identificadoresVoz1352.get(reconocimientoFecha):null;
+        const estado=sesion?"; acepta="+sesion.acepta+"; cerrando="+sesion.cerrando+"; repetir="+sesion.repetir+"; oculta="+sesion.oculta:"";
+        historialVoz1352.push(new Date().toISOString()+" | "+(id?"S"+id:"—")+" | "+evento+" | activa="+(actual?"S"+actual:"no")+"; reinicio="+(reinicioVoz1351!==null)+estado+(detalle?" | "+String(detalle).replace(/[\r\n]+/g," ").slice(0,1000):""));
+        if(historialVoz1352.length>300){historialVoz1352.shift();descartadosVoz1352++;}
+    }catch(e){/* Un fallo del registro no debe afectar al dictado. */}
+}
+function registrarErrorVoz1352(evento,sesion,error){
+    try{registrarVoz1352(evento,sesion,JSON.stringify({error:error?.error,name:error?.name,message:error?.message}));}catch(e){}
+}
+function registrarResultadoVoz1352(sesion,e){
+    try{
+        const resultados=[];
+        for(let i=Number(e.resultIndex)||0;i<e.results.length&&resultados.length<8;i++){
+            const r=e.results[i],alternativas=[];
+            for(let j=0;j<r.length&&j<5;j++)alternativas.push({texto:String(r[j]?.transcript||"").slice(0,200),confianza:r[j]?.confidence});
+            resultados.push({final:r.isFinal,alternativas});
+        }
+        registrarVoz1352("onresult",sesion,"resultIndex="+e.resultIndex+" "+JSON.stringify(resultados));
+    }catch(error){registrarVoz1352("onresult (sin detalle legible)",sesion);}
+}
+function textoDiagnosticoVoz1352(){
+    return ["Mi Alacena · v"+VERSION_ALACENA+" · diagnóstico de voz (horas UTC)",
+        descartadosVoz1352?"Se omitieron "+descartadosVoz1352+" eventos antiguos.":"",
+        ...historialVoz1352].filter(Boolean).join("\n");
+}
+function actualizarDiagnosticoVoz1352(){
+    document.getElementById("registroVoz1352").value=textoDiagnosticoVoz1352();
+    document.getElementById("estadoDiagnosticoVoz1352").textContent=historialVoz1352.length+" eventos.";
+}
+function abrirDiagnosticoVoz1352(){
+    document.getElementById("dialogAjustesInicio").close();
+    actualizarDiagnosticoVoz1352();
+    document.getElementById("dialogDiagnosticoVoz1352").showModal();
+}
+function limpiarDiagnosticoVoz1352(){
+    historialVoz1352.length=0;descartadosVoz1352=0;
+    actualizarDiagnosticoVoz1352();
+}
+async function copiarDiagnosticoVoz1352(){
+    actualizarDiagnosticoVoz1352();
+    const campo=document.getElementById("registroVoz1352"),estado=document.getElementById("estadoDiagnosticoVoz1352");
+    try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(campo.value);estado.textContent="Registro copiado.";return;}
+    catch(e){campo.focus();campo.select();estado.textContent="Selecciona Copiar en el menú del teléfono.";}
+}
+
 function vozPendiente1351(){return reconocimientoFecha!==null||reinicioVoz1351!==null;}
 function cancelarReinicioVoz1351(){
+    if(reinicioVoz1351!==null) registrarVoz1352("Cancelar reinicio pendiente",reconocimientoFecha);
     if(reinicioVoz1351!==null){clearTimeout(reinicioVoz1351);reinicioVoz1351=null;}
 }
 function borrarPlazoVoz1351(){
@@ -1644,6 +1718,7 @@ function vozEnReposo1351(){
     document.getElementById("btnDictar135").textContent="🎙️ Dictar fecha";
 }
 function solicitarCierreVoz1351(sesion){
+    registrarVoz1352("Solicitar cierre",sesion);
     if(reconocimientoFecha!==sesion) return;
     sesion.acepta=false;
     borrarPlazoVoz1351();
@@ -1653,8 +1728,10 @@ function solicitarCierreVoz1351(sesion){
     // Si el navegador no confirma end, abort() es el último intento de cierre.
     sesion.plazoCierre=setTimeout(()=>{
         if(reconocimientoFecha!==sesion) return;
+        registrarVoz1352("1500 ms sin onend tras stop()",sesion);
         sesion.plazoCierre=setTimeout(()=>{
             if(reconocimientoFecha!==sesion) return;
+            registrarVoz1352("1500 ms sin onend tras abort()",sesion);
             sesion.plazoCierre=null;sesion.cerrando=false;sesion.repetir=false;
             // No arrancar otro micrófono sin confirmación: permitir entrada manual.
             if(!sesion.oculta){
@@ -1662,21 +1739,27 @@ function solicitarCierreVoz1351(sesion){
                 vozEnReposo1351();
             }
         },1500);
-        try{sesion.voz.abort();}catch(e){}
+        registrarVoz1352("Llamar abort()",sesion);
+        try{sesion.voz.abort();registrarVoz1352("abort() retornó",sesion);}catch(e){registrarErrorVoz1352("abort() lanzó error",sesion,e);}
     },1500);
-    try{sesion.voz.stop();}catch(e){/* Esperar end o usar abort como respaldo. */}
+    registrarVoz1352("Llamar stop()",sesion);
+    try{sesion.voz.stop();registrarVoz1352("stop() retornó",sesion);}catch(e){registrarErrorVoz1352("stop() lanzó error",sesion,e);/* Esperar end o usar abort como respaldo. */}
 }
 function confirmarFinVoz1351(sesion){
+    registrarVoz1352("confirmarFin: "+(reconocimientoFecha===sesion?"sesión actual":"sesión antigua, ignorada"),sesion);
     if(reconocimientoFecha!==sesion) return;
     borrarPlazoVoz1351();
     if(sesion.plazoCierre!==null){clearTimeout(sesion.plazoCierre);sesion.plazoCierre=null;}
     reconocimientoFecha=null;
+    registrarVoz1352("Referencia de sesión liberada",sesion);
     if(sesion.oculta) return;
     vozEnReposo1351();
     if(sesion.repetir){
         // Devolver el control al navegador antes de iniciar la nueva sesión.
+        registrarVoz1352("Programar nueva sesión",sesion);
         reinicioVoz1351=setTimeout(()=>{
             reinicioVoz1351=null;
+            registrarVoz1352("Ejecutar reinicio pendiente",sesion);
             if(!document.getElementById("nuevoProducto").classList.contains("oculto")&&!reconocimientoFecha) iniciarDictado1351();
         },0);
     }else if(sesion.acepta){
@@ -1684,6 +1767,7 @@ function confirmarFinVoz1351(sesion){
     }
 }
 function reiniciarVozFecha(){
+    registrarVoz1352("Reiniciar interfaz de voz",reconocimientoFecha);
     cancelarReinicioVoz1351();
     const sesion=reconocimientoFecha;
     if(sesion){sesion.repetir=false;sesion.oculta=true;solicitarCierreVoz1351(sesion);}
@@ -1693,6 +1777,7 @@ function reiniciarVozFecha(){
     document.getElementById("fechaDetectada").textContent="";
 }
 function cancelarDictado135(){
+    registrarVoz1352("Pulsar Detener escucha",reconocimientoFecha);
     cancelarReinicioVoz1351();
     const sesion=reconocimientoFecha;
     if(sesion){sesion.repetir=false;solicitarCierreVoz1351(sesion);}
@@ -1742,6 +1827,7 @@ function interpretarFechaVoz(texto){
     return {precision:dia===null?"mes":"dia",iso:anio+"-"+mm+(dd?"-"+dd:""),mostrar:(dd?dd+"/":"")+mm+"/"+anio};
 }
 function dictarFecha(){
+    registrarVoz1352("Pulsar Dictar/Repetir fecha",reconocimientoFecha);
     cancelarReinicioVoz1351();
     const sesion=reconocimientoFecha;
     if(sesion){
@@ -1758,20 +1844,29 @@ function dictarFecha(){
     iniciarDictado1351();
 }
 function iniciarDictado1351(){
+    registrarVoz1352("Intentar iniciar dictado",reconocimientoFecha);
     if(reconocimientoFecha) return;
     const box=document.getElementById("vozFechaBox"),estado=document.getElementById("estadoFecha"),detectada=document.getElementById("fechaDetectada");
     box.classList.remove("oculto");estado.textContent="";detectada.textContent="";
     const Motor=window.SpeechRecognition||window.webkitSpeechRecognition;
+    registrarVoz1352("Motor disponible",null,window.SpeechRecognition?"SpeechRecognition":window.webkitSpeechRecognition?"webkitSpeechRecognition":"ninguno");
     if(!Motor){vozEnReposo1351();estado.textContent="Este navegador no permite el dictado directo. Introduce la fecha manualmente.";return;}
     let voz;
-    try{voz=new Motor();voz.lang="es-ES";voz.continuous=false;voz.interimResults=false;try{voz.maxAlternatives=5;}catch(e){}}
-    catch(e){vozEnReposo1351();estado.textContent="No se pudo iniciar el dictado. Introduce la fecha manualmente.";return;}
+    try{voz=new Motor();voz.lang="es-ES";voz.continuous=false;voz.interimResults=false;try{voz.maxAlternatives=5;}catch(e){registrarErrorVoz1352("Configurar maxAlternatives: error",null,e);}}
+    catch(e){registrarErrorVoz1352("Crear/configurar instancia: error",null,e);vozEnReposo1351();estado.textContent="No se pudo iniciar el dictado. Introduce la fecha manualmente.";return;}
     const sesion={voz,acepta:true,cerrando:false,repetir:false,oculta:false,plazoCierre:null};
     reconocimientoFecha=sesion;
+    identificadoresVoz1352.set(sesion,++contadorVoz1352);
+    registrarVoz1352("Nueva instancia creada",sesion);
+    // Eventos observacionales que la lógica original no utiliza.
+    for(const evento of ["start","audiostart","audioend","soundstart","soundend","speechstart","speechend","nomatch"]){
+        try{voz["on"+evento]=()=>registrarVoz1352("on"+evento,sesion);}catch(e){registrarErrorVoz1352("No se pudo observar on"+evento,sesion,e);}
+    }
     estado.textContent="Escuchando… Di la fecha.";
     document.getElementById("btnDictar135").textContent="🎙️ Repetir dictado";
     document.getElementById("detenerVoz135").classList.remove("oculto");
     voz.onresult=function(e){
+        registrarResultadoVoz1352(sesion,e);
         if(reconocimientoFecha!==sesion||!sesion.acepta) return;
         const textos=[];
         for(let i=Number(e.resultIndex)||0;i<e.results.length;i++){
@@ -1782,6 +1877,7 @@ function iniciarDictado1351(){
         if(!textos.length) return;
         let texto=textos[0],fecha=null;
         for(const alternativa of textos){const interpretada=interpretarFechaVoz(alternativa);if(interpretada){texto=alternativa;fecha=interpretada;break;}}
+        registrarVoz1352("Interpretación de fecha",sesion,fecha?fecha.iso:"no reconocida");
         // Guardar el resultado, pero no abortar ni declarar libre el servicio.
         // continuous=false permite que termine naturalmente; onend confirma el cierre.
         sesion.acepta=false;
@@ -1794,20 +1890,24 @@ function iniciarDictado1351(){
         detectada.textContent="Fecha: "+fecha.mostrar+". Compruébala antes de guardar.";
     };
     voz.onerror=function(e){
+        registrarErrorVoz1352("onerror",sesion,e);
         if(reconocimientoFecha!==sesion||!sesion.acepta) return;
         const mensajes={"no-speech":"No se ha detectado voz. Puedes repetir.","not-allowed":"No hay permiso de micrófono. Introduce la fecha manualmente.","service-not-allowed":"El navegador no permite el dictado. Introduce la fecha manualmente.","audio-capture":"No se pudo acceder al micrófono.","network":"El servicio de dictado no está disponible. Puedes repetir o escribir la fecha."};
         estado.textContent=mensajes[e?.error]||"No se pudo completar el dictado. Puedes repetir o introducir la fecha manualmente.";
         vozEnReposo1351();
         solicitarCierreVoz1351(sesion);
     };
-    voz.onend=function(){confirmarFinVoz1351(sesion);};
+    voz.onend=function(){registrarVoz1352("onend",sesion);confirmarFinVoz1351(sesion);};
     plazoVoz135=setTimeout(()=>{
         if(reconocimientoFecha!==sesion) return;
+        registrarVoz1352("Watchdog: 10 segundos transcurridos",sesion);
         if(sesion.acepta) estado.textContent="No se recibió una respuesta en 10 segundos. Puedes repetir o introducir la fecha manualmente.";
         vozEnReposo1351();
         solicitarCierreVoz1351(sesion);
     },10000);
-    try{voz.start();}catch(e){
+    registrarVoz1352("Llamar start()",sesion);
+    try{voz.start();registrarVoz1352("start() retornó",sesion);}catch(e){
+        registrarErrorVoz1352("start() lanzó error",sesion,e);
         if(reconocimientoFecha===sesion){
             sesion.acepta=false;sesion.repetir=false;
             confirmarFinVoz1351(sesion);
@@ -1818,11 +1918,12 @@ function iniciarDictado1351(){
 for(const id of ["caducidad","caducidadMes","precisionFecha"]){
     for(const evento of ["focus","input","change"]){
         document.getElementById(id).addEventListener(evento,()=>{
+            if(vozPendiente1351()) registrarVoz1352("Entrada manual: "+id+" / "+evento,reconocimientoFecha);
             if(vozPendiente1351()) reiniciarVozFecha();
         });
     }
 }
-window.addEventListener("pagehide",()=>{if(vozPendiente1351()) reiniciarVozFecha();});
+window.addEventListener("pagehide",()=>{registrarVoz1352("pagehide",reconocimientoFecha);if(vozPendiente1351()) reiniciarVozFecha();});
 
 document
     .getElementById("nombreLoc")

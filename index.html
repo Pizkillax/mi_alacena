@@ -319,6 +319,26 @@
         #textoCompartir{width:100%;min-height:160px;padding:12px;border:1px solid #ccc;border-radius:10px;font:inherit;resize:vertical}
         #dialogMover,#dialogFoto,#dialogCompartir{max-height:calc(100% - 32px);overflow:auto}
         @media(max-width:365px){.mini-foto{flex-basis:44px;width:44px;height:44px}.foto-titulo{gap:5px}}
+
+        /* v13.2 — selectores táctiles de cantidades (sin cambios en el inventario). */
+        .contador-unidades{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+        .contador-unidades input[hidden]{display:none}
+        .contador-unidades button.cantidad-paso{width:44px;height:44px;min-width:44px;padding:0;line-height:1;font-size:26px;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+        .contador-unidades output{min-width:40px;text-align:center;padding:0 3px;font-size:22px;font-weight:bold;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+        .campo>.contador-unidades{justify-content:flex-start}
+        .compra-form .entrada.compra-entrada-v132{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+        .compra-entrada-v132 #nombreCompraManual{grid-column:1/-1}
+        .compra-form .entrada.compra-entrada-v132 .contador-unidades{justify-content:flex-start}
+        .compra-entrada-v132>button{min-height:44px}
+        .lote-mover .contador-unidades{flex-shrink:0}
+        .lote-mover>span{min-width:0;overflow-wrap:anywhere}
+        .reposicion-tactil{display:flex;align-items:center;gap:8px;margin:12px 0;color:#333}
+        .reposicion-tactil input{width:20px;height:20px;flex-shrink:0;accent-color:#477a57;padding:0}
+        @media(max-width:350px){
+            .contador-unidades{gap:4px}
+            .contador-unidades output{min-width:30px;font-size:19px}
+            .lote-mover{flex-wrap:wrap}
+        }
     </style>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -389,7 +409,9 @@
 
         <div class="campo">
             <label>Cantidad</label>
-            <input id="cantidad" type="number" min="1" step="1" value="1">
+            <div id="contadorCantidad" class="contador-unidades">
+                <input id="cantidad" type="number" min="1" step="1" value="1" hidden>
+            </div>
         </div>
 
         <div class="campo">
@@ -471,9 +493,11 @@
         <div id="compradosCompra"></div>
         <div class="compra-form">
             <strong>Añadir manualmente</strong>
-            <div class="entrada">
+            <div class="entrada compra-entrada-v132">
                 <input id="nombreCompraManual" placeholder="Buscar o escribir producto" aria-label="Producto" autocomplete="off" oninput="cambiarBusquedaCompra()">
-                <input id="cantidadCompraManual" type="number" min="1" step="1" value="1" aria-label="Unidades">
+                <div id="contadorCompraManual" class="contador-unidades">
+                    <input id="cantidadCompraManual" type="number" min="1" step="1" value="1" aria-label="Unidades" hidden>
+                </div>
                 <button onclick="anadirCompraManual()">Añadir</button>
             </div>
             <div id="seleccionCompraTexto" class="estado-seleccion" aria-live="polite"></div>
@@ -546,9 +570,10 @@
     <dialog id="dialogStock">
         <h2>Stock mínimo y máximo</h2>
         <p id="stockNombre" class="sub"></p>
-        <div class="campo"><label for="stockMin">Stock mínimo</label><input id="stockMin" type="number" min="0" step="1" placeholder="Sin mínimo"></div>
-        <div class="campo"><label for="stockMax">Stock máximo</label><input id="stockMax" type="number" min="0" step="1" placeholder="Sin máximo"></div>
-        <div class="compra-detalle">Se calcula con las unidades de todas las localizaciones de ese producto. Deja ambos campos vacíos si no quieres reposición automática.</div>
+        <label class="reposicion-tactil"><input id="reposicionTactil" type="checkbox" onchange="cambiarReposicionTactil()"> Reposición automática</label>
+        <div class="campo"><label>Stock mínimo</label><div id="contadorStockMin" class="contador-unidades"><input id="stockMin" type="number" min="0" step="1" hidden></div></div>
+        <div class="campo"><label>Stock máximo</label><div id="contadorStockMax" class="contador-unidades"><input id="stockMax" type="number" min="0" step="1" hidden></div></div>
+        <div class="compra-detalle">Se calcula con las unidades de todas las localizaciones de ese producto. Desmarca la reposición automática si no quieres indicar un mínimo y un máximo.</div>
         <div id="stockError" class="mensaje-error" role="status"></div>
         <div class="acciones-dialogo">
             <button class="secundario" onclick="document.getElementById('dialogStock').close()">Cancelar</button>
@@ -901,7 +926,7 @@ function guardarProd(){
     if(codigo) solicitarFotoGrupo(claveEntrada,codigo);
 
     document.getElementById("nombreProd").value = "";
-    document.getElementById("cantidad").value = 1;
+    fijarCantidadTactil(document.getElementById("cantidad"),1);
     document.getElementById("caducidad").value = "";
     document.getElementById("caducidadMes").value = "";
     document.getElementById("codigoBarras").value = "";
@@ -1597,6 +1622,7 @@ function abrirReglaStock(producto){
     document.getElementById("stockNombre").textContent=producto.nombre+" · Stock total: "+stockGrupo(claveReglaEditada);
     document.getElementById("stockMin").value=r?.min ?? "";
     document.getElementById("stockMax").value=r?.max ?? "";
+    prepararReposicionTactil();
     document.getElementById("stockError").textContent="";
     document.getElementById("dialogStock").showModal();
 }
@@ -1780,7 +1806,7 @@ function anadirCompraManual(){
     cancelarDeshacer();
     const r=obtenerRegla(clave,productosGrupo(clave).length ? nombreGrupo(clave) : nombre);
     r.manual=(r.manual || 0)+cantidad;
-    input.value=""; unidades.value=1;
+    input.value=""; fijarCantidadTactil(unidades,1); input.blur?.();
     seleccionManualV131=null; nuevoManualV131=false;
     guardarEstadoCompra(); mostrarCompra();
 }
@@ -1801,7 +1827,7 @@ function abrirAltaCompra(clave){
     abrirProducto();
     origenAltaCompraV131=clave;
     document.getElementById("nombreProd").value=nombreGrupo(clave);
-    document.getElementById("cantidad").value=r.compradas;
+    fijarCantidadTactil(document.getElementById("cantidad"),r.compradas);
     document.getElementById("caducidad").value="";
     document.getElementById("caducidadMes").value="";
     const p=grupo.find(x=>x.codigoBarras) || grupo[0];
@@ -1946,12 +1972,12 @@ function mostrarSugerenciasCompra(){
         const cod=grupo.find(p=>p.codigoBarras)?.codigoBarras;
         b.append(elementoCompra("strong",nombreGrupo(clave)),elementoCompra("small",
             [...new Set(grupo.map(p=>p.localizacion))].join(" · ")+" | Stock: "+stockGrupo(clave)+(cod?" | EAN: "+cod:"")));
-        b.onclick=()=>{seleccionManualV131=clave;nuevoManualV131=false;input.value=nombreGrupo(clave);mostrarSugerenciasCompra();};
+        b.onclick=()=>{seleccionManualV131=clave;nuevoManualV131=false;input.value=nombreGrupo(clave);input.blur?.();mostrarSugerenciasCompra();};
         lista.append(b);
     });
     if(claves.length && !claves.some(k=>productosGrupo(k).some(p=>claveNombre(p.nombre)===claveNombre(q)))){
         lista.append(botonCompra("+ Añadir como producto nuevo",()=>{
-            nuevoManualV131=true;seleccionManualV131=null;mostrarSugerenciasCompra();
+            nuevoManualV131=true;seleccionManualV131=null;input.blur?.();mostrarSugerenciasCompra();
         },"boton-texto"));
     }
 }
@@ -2043,7 +2069,7 @@ function abrirMover(p){
     cont.replaceChildren();
     trasladoV131={p,lotes,inputs:[]};
     lotes.forEach((l,i)=>{
-        const fila=elementoCompra("label",undefined,"lote-mover");
+        const fila=elementoCompra("div",undefined,"lote-mover");
         const info=document.createElement("span");
         info.append(elementoCompra("strong",l.caducidad?formatearFecha(l.caducidad):"Sin fecha"),elementoCompra("small",l.cantidad+" ud. disponibles"));
         const cantidad=document.createElement("input");
@@ -2051,7 +2077,10 @@ function abrirMover(p){
         cantidad.setAttribute("aria-label","Unidades a mover del lote "+(l.caducidad?formatearFecha(l.caducidad):"sin fecha"));
         cantidad.oninput=calcularMover;
         trasladoV131.inputs.push(cantidad);
-        fila.append(info,cantidad);cont.append(fila);
+        const selector=elementoCompra("div",undefined,"contador-unidades");
+        selector.append(cantidad);
+        montarCantidadTactil(cantidad,selector,0,l.cantidad,"Unidades a mover del lote "+(l.caducidad?formatearFecha(l.caducidad):"sin fecha"));
+        fila.append(info,selector);cont.append(fila);
     });
     document.getElementById("errorMover").textContent="";
     calcularMover();
@@ -2071,7 +2100,7 @@ function calcularMover(){
 }
 function seleccionarTodosMover(){
     if(!trasladoV131)return;
-    trasladoV131.inputs.forEach((x,i)=>x.value=String(trasladoV131.lotes[i].cantidad));
+    trasladoV131.inputs.forEach((x,i)=>fijarCantidadTactil(x,trasladoV131.lotes[i].cantidad));
     calcularMover();
 }
 function confirmarTraslado(){
@@ -2364,6 +2393,122 @@ async function quitarFotoV131(){
 }
 
 
+// v13.2: interfaz táctil. Los inputs conservan sus IDs y valores para los
+// procedimientos anteriores. Solo se modifican cantidades del formulario.
+const cantidadesTactiles = new WeakMap();
+let detenerRepeticionTactil = null;
+let borradorReposicionTactil = null;
+
+function sincronizarCantidadTactil(input){
+    const c=cantidadesTactiles.get(input);
+    if(!c) return;
+    const n=input.value==="" ? NaN : Number(input.value);
+    const valido=Number.isSafeInteger(n);
+    c.valor.textContent=valido ? String(n) : "—";
+    c.menos.disabled=!c.activo || !valido || n<=c.min;
+    c.mas.disabled=!c.activo || (valido && n>=c.max);
+}
+
+function fijarCantidadTactil(input,valor){
+    input.value=String(valor);
+    sincronizarCantidadTactil(input);
+}
+
+function montarCantidadTactil(input,grupo,min,max,nombre){
+    input.hidden=true;
+    grupo.setAttribute("role","group");
+    grupo.setAttribute("aria-label",nombre);
+    const menos=document.createElement("button"), mas=document.createElement("button"), valor=document.createElement("output");
+    menos.type=mas.type="button";
+    menos.className=mas.className="cantidad-paso";
+    menos.textContent="−"; mas.textContent="+";
+    menos.setAttribute("aria-label","Disminuir "+nombre.toLowerCase());
+    mas.setAttribute("aria-label","Aumentar "+nombre.toLowerCase());
+    valor.setAttribute("aria-live","polite");valor.setAttribute("aria-atomic","true");
+    grupo.append(menos,valor,mas);
+    cantidadesTactiles.set(input,{menos,mas,valor,min,max,activo:true});
+    function paso(delta){
+        const c=cantidadesTactiles.get(input);
+        if(!c.activo || !grupo.isConnected)return false;
+        const n=input.value==="" ? NaN : Number(input.value);
+        const siguiente=Math.max(min,Math.min(max,Number.isSafeInteger(n)?n+delta:min));
+        if(siguiente===n)return false;
+        fijarCantidadTactil(input,siguiente);
+        input.oninput?.();
+        return true;
+    }
+    function conectar(boton,delta){
+        let repetido=false, reloj=null, puntero=null;
+        const detener=()=>{
+            if(reloj!==null)clearTimeout(reloj);
+            reloj=null;puntero=null;
+            if(detenerRepeticionTactil===detener)detenerRepeticionTactil=null;
+        };
+        boton.addEventListener("pointerdown",e=>{
+            if(boton.disabled || e.isPrimary===false || e.button!==0)return;
+            detenerRepeticionTactil?.();
+            repetido=false;puntero=e.pointerId;
+            detenerRepeticionTactil=detener;
+            try{boton.setPointerCapture?.(puntero)}catch(_){}
+            function repetir(){
+                if(puntero===null)return;
+                if(boton.disabled || !grupo.isConnected){detener();return;}
+                repetido=true;
+                if(!paso(delta) || boton.disabled){detener();return;}
+                reloj=setTimeout(repetir,110);
+            }
+            reloj=setTimeout(repetir,440);
+        });
+        boton.addEventListener("lostpointercapture",detener);
+        boton.addEventListener("contextmenu",e=>e.preventDefault());
+        boton.addEventListener("click",e=>{
+            // El click posterior a una pulsación larga no debe sumar otra vez.
+            if(repetido){repetido=false;if(e.detail!==0)return;}
+            if(boton.disabled)return;
+            paso(delta);
+        });
+    }
+    conectar(menos,-1);conectar(mas,1);
+    sincronizarCantidadTactil(input);
+}
+
+function prepararReposicionTactil(){
+    const min=document.getElementById("stockMin"),max=document.getElementById("stockMax");
+    const activo=min.value!=="" || max.value!=="";
+    borradorReposicionTactil=null;
+    document.getElementById("reposicionTactil").checked=activo;
+    [min,max].forEach(input=>{cantidadesTactiles.get(input).activo=activo;sincronizarCantidadTactil(input);});
+}
+function cambiarReposicionTactil(){
+    const min=document.getElementById("stockMin"),max=document.getElementById("stockMax");
+    const activo=document.getElementById("reposicionTactil").checked;
+    if(activo){
+        const recuperado=borradorReposicionTactil || ["0","1"];
+        min.value=recuperado[0];max.value=recuperado[1];
+    }else{
+        borradorReposicionTactil=[min.value,max.value];
+        min.value=max.value="";
+    }
+    [min,max].forEach(input=>{cantidadesTactiles.get(input).activo=activo;sincronizarCantidadTactil(input);});
+}
+function montarCantidadesTactiles(){
+    [
+        ["cantidad","contadorCantidad",1,"Cantidad"],
+        ["cantidadCompraManual","contadorCompraManual",1,"Unidades de compra"],
+        ["stockMin","contadorStockMin",0,"Stock mínimo"],
+        ["stockMax","contadorStockMax",0,"Stock máximo"]
+    ].forEach(([id,grupo,min,nombre])=>{
+        montarCantidadTactil(document.getElementById(id),document.getElementById(grupo),min,Number.MAX_SAFE_INTEGER,nombre);
+    });
+    prepararReposicionTactil();
+    // Una pulsación nunca puede continuar después de levantar el dedo,
+    // salir de la aplicación o recibir un gesto cancelado.
+    ["pointerup","pointercancel"].forEach(evento=>document.addEventListener(evento,()=>detenerRepeticionTactil?.(),true));
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)detenerRepeticionTactil?.();});
+    window.addEventListener("blur",()=>detenerRepeticionTactil?.());
+}
+
+montarCantidadesTactiles();
 inicializarClavesCompra();
 sincronizarAgotadosV131();
 mostrarLoc();

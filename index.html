@@ -281,6 +281,44 @@
         .aviso-deshacer span{flex:1;font-size:14px}
         .aviso-deshacer button{background:#fff;color:#34483a;padding:9px 12px;font-size:14px}
         button:disabled{opacity:.45;cursor:default}
+        /* v13.1 — únicamente los nuevos controles */
+        .filtros-v131{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:-4px 0 16px}
+        .filtros-v131.oculto{display:none}
+        .filtro-agotados{display:flex;align-items:center;gap:8px;font-size:14px;color:#555}
+        .filtro-agotados input{width:18px;height:18px;accent-color:#477a57}
+        .acciones-inicio #btnCaducidades{grid-column:1/-1;background:#fff;color:#477a57;border:1px solid #477a57}
+        .acciones-prod{flex-wrap:wrap}
+        .acciones-prod .boton-texto:first-child{margin-left:0;margin-right:auto}
+        .acciones-prod .boton-texto:last-child{margin-left:auto}
+        .sugerencias-v131{display:grid;gap:6px;margin:6px 0}
+        .sugerencia-v131{display:flex;flex-direction:column;align-items:flex-start;gap:3px;color:#333;background:#f6f4ef;border:1px solid #e1ddd3;border-radius:9px;padding:10px;text-align:left;width:100%;font-size:15px;overflow-wrap:anywhere}
+        .sugerencia-v131.activa{border-color:#477a57;background:#e8f1e9}
+        .sugerencia-v131 small{color:#666;font-size:12px}
+        .estado-seleccion{font-size:13px;color:#477a57;margin:5px 0}
+        .lote-mover{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #eee}
+        .lote-mover input{width:78px;flex-shrink:0;text-align:center;padding:10px}
+        .lote-mover small{display:block;color:#666;margin-top:3px}
+        .foto-titulo{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:4px}
+        .foto-titulo b,.foto-titulo strong{min-width:0;overflow-wrap:anywhere}
+        .mini-foto{display:flex;align-items:center;justify-content:center;flex:0 0 55px;width:55px;height:55px;background:#f6f4ef;border-radius:8px;border:1px solid #e8e4da;padding:3px;color:#477a57;font-size:11px;text-align:center;overflow:hidden}
+        .mini-foto img{width:100%;height:100%;object-fit:contain;display:block}
+        .mini-foto:disabled{opacity:1}
+        .foto-preview{display:flex;align-items:center;justify-content:center;background:#f6f4ef;min-height:110px;border-radius:12px;margin:10px 0;padding:10px;text-align:center;color:#666}
+        .foto-preview img{max-width:100%;width:auto;height:auto;max-height:210px;object-fit:contain}
+        .foto-acciones{display:flex;gap:8px;flex-wrap:wrap}
+        .foto-acciones button{flex:1;padding:12px;font-size:14px}
+        .cad-fila{background:#fff;border-radius:12px;padding:15px;margin-bottom:12px;box-shadow:0 2px 6px #0001}
+        .cad-cabecera{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+        .cad-cabecera strong{min-width:0;flex:1;overflow-wrap:anywhere}
+        .cad-etiqueta{font-size:12px;font-weight:bold;border-radius:7px;background:#e8f1e9;color:#477a57;padding:5px 7px;text-align:center;flex-shrink:0;max-width:45%}
+        .cad-etiqueta.vencida{background:#f8e5e3;color:#9e3f39}
+        .cad-etiqueta.proxima{background:#fff0d6;color:#80570f}
+        .cad-fila .boton-texto{display:block;margin-top:5px}
+        .cad-datos{color:#555;font-size:14px;margin:8px 0}
+        .foco-caducidad{outline:2px solid #477a57;outline-offset:2px}
+        #textoCompartir{width:100%;min-height:160px;padding:12px;border:1px solid #ccc;border-radius:10px;font:inherit;resize:vertical}
+        #dialogMover,#dialogFoto,#dialogCompartir{max-height:calc(100% - 32px);overflow:auto}
+        @media(max-width:365px){.mini-foto{flex-basis:44px;width:44px;height:44px}.foto-titulo{gap:5px}}
     </style>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -301,12 +339,17 @@
         </div>
 
         <input id="buscarGeneral" class="buscador oculto" type="search" placeholder="Buscar en toda mi alacena…" aria-label="Buscar en toda mi alacena" oninput="mostrarBusquedaGeneral()">
+        <div id="filtrosGeneralV131" class="filtros-v131 oculto">
+            <button type="button" class="boton-texto" onclick="verTodosArmarios()">← Ver todos los armarios</button>
+            <label class="filtro-agotados"><input type="checkbox" id="mostrarAgotadosGeneral" checked onchange="cambiarMostrarAgotados(this.checked)"> Mostrar sin existencias</label>
+        </div>
         <div id="resultadosGeneral" class="oculto"></div>
 
         <div id="accionesInicio" class="acciones-inicio">
             <button id="btnProducto" class="oculto" onclick="abrirProducto()">+ Añadir producto</button>
             <button id="btnConsumir" onclick="abrirConsumo()">Consumir producto</button>
             <button id="btnCompra" onclick="abrirCompra()">🛒 Lista de la compra</button>
+            <button id="btnCaducidades" onclick="abrirCaducidades()">Caducidades</button>
         </div>
 
         <div id="listaLoc"></div>
@@ -396,6 +439,9 @@
         </p>
 
         <input id="buscarArmario" class="buscador" type="search" placeholder="Buscar en este armario…" aria-label="Buscar en este armario" oninput="mostrarProductosLocalizacion()">
+        <div class="filtros-v131">
+            <label class="filtro-agotados"><input type="checkbox" id="mostrarAgotadosArmario" checked onchange="cambiarMostrarAgotados(this.checked)"> Mostrar sin existencias</label>
+        </div>
         <div id="listaProd"></div>
     </section>
 
@@ -420,18 +466,82 @@
         <button class="volver" onclick="inicio()">← Volver</button>
         <h1>Lista de la compra</h1>
         <p class="sub" id="resumenCompra"></p>
+        <button id="btnCompartirCompra" class="grande" onclick="compartirCompra()">Compartir lista de la compra</button>
         <div id="pendientesCompra"></div>
         <div id="compradosCompra"></div>
         <div class="compra-form">
             <strong>Añadir manualmente</strong>
             <div class="entrada">
-                <input id="nombreCompraManual" placeholder="Producto" list="catalogoCompra" aria-label="Producto">
+                <input id="nombreCompraManual" placeholder="Buscar o escribir producto" aria-label="Producto" autocomplete="off" oninput="cambiarBusquedaCompra()">
                 <input id="cantidadCompraManual" type="number" min="1" step="1" value="1" aria-label="Unidades">
                 <button onclick="anadirCompraManual()">Añadir</button>
             </div>
-            <datalist id="catalogoCompra"></datalist>
+            <div id="seleccionCompraTexto" class="estado-seleccion" aria-live="polite"></div>
+            <div id="sugerenciasCompra" class="sugerencias-v131"></div>
         </div>
     </section>
+
+    <section id="caducidades" class="oculto">
+        <button class="volver" onclick="inicio()">← Volver</button>
+        <h1>Caducidades</h1>
+        <p class="sub" id="resumenCaducidades"></p>
+        <div class="campo">
+            <label for="filtroCaducidades">Mostrar</label>
+            <select id="filtroCaducidades" onchange="mostrarCaducidades()">
+                <option value="todas">Todas las fechas</option>
+                <option value="vencidas">Solo vencidas</option>
+                <option value="7">Vencidas y próximos 7 días</option>
+                <option value="15">Vencidas y próximos 15 días</option>
+                <option value="30">Vencidas y próximos 30 días</option>
+            </select>
+        </div>
+        <div id="listaCaducidades"></div>
+    </section>
+
+    <dialog id="dialogMover">
+        <h2>Mover producto</h2>
+        <p class="sub" id="nombreMover"></p>
+        <div class="campo">
+            <label for="destinoMover">Localización de destino</label>
+            <select id="destinoMover"></select>
+        </div>
+        <strong>Unidades por lote</strong>
+        <div id="lotesMover"></div>
+        <button class="boton-texto" type="button" onclick="seleccionarTodosMover()">Mover todas las unidades</button>
+        <p class="compra-detalle" id="resumenMover"></p>
+        <div class="mensaje-error" id="errorMover" role="status"></div>
+        <div class="acciones-dialogo">
+            <button class="secundario" onclick="document.getElementById('dialogMover').close()">Cancelar</button>
+            <button id="confirmarMover" onclick="confirmarTraslado()">Mover</button>
+        </div>
+    </dialog>
+    <dialog id="dialogFoto">
+        <h2>Foto del producto</h2>
+        <p class="sub" id="nombreFoto"></p>
+        <div id="previewFoto" class="foto-preview">Sin foto</div>
+        <div class="foto-acciones">
+            <button id="tomarFotoBtn" onclick="document.getElementById('tomarFotoInput').click()">Hacer foto</button>
+            <button id="elegirFotoBtn" class="secundario" onclick="document.getElementById('elegirFotoInput').click()">Elegir foto</button>
+        </div>
+        <input id="tomarFotoInput" type="file" accept="image/*" capture="environment" class="oculto" onchange="guardarFotoPropiaV131(event)">
+        <input id="elegirFotoInput" type="file" accept="image/*" class="oculto" onchange="guardarFotoPropiaV131(event)">
+        <div class="foto-acciones">
+            <button id="fotoAutomaticaBtn" class="boton-texto" onclick="restaurarFotoAutomatica()">Buscar foto automática</button>
+            <button id="quitarFotoBtn" class="boton-texto" onclick="quitarFotoV131()">Quitar foto</button>
+        </div>
+        <div id="estadoFoto" class="compra-detalle" role="status"></div>
+        <button class="grande secundario" onclick="document.getElementById('dialogFoto').close()">Cerrar</button>
+    </dialog>
+    <dialog id="dialogCompartir">
+        <h2>Compartir lista</h2>
+        <textarea id="textoCompartir" readonly aria-label="Lista de la compra"></textarea>
+        <div id="estadoCompartir" class="compra-detalle" role="status"></div>
+        <div class="acciones-dialogo">
+            <button class="secundario" onclick="copiarListaCompra()">Copiar</button>
+            <button onclick="abrirWhatsAppCompra()">WhatsApp</button>
+        </div>
+        <button class="grande secundario" onclick="document.getElementById('dialogCompartir').close()">Cerrar</button>
+    </dialog>
 
     <dialog id="dialogStock">
         <h2>Stock mínimo y máximo</h2>
@@ -630,7 +740,7 @@ function borrarLocalizacion(nombre){
 function pant(id){
 
     if(id !== "consumir") cerrarEscanerConsumo();
-    ["principal","nuevoProducto","verLoc","consumir","compra"].forEach(function(x){
+    ["principal","nuevoProducto","verLoc","consumir","compra","caducidades"].forEach(function(x){
 
         document
             .getElementById(x)
@@ -675,6 +785,7 @@ function selector(){
 
 function abrirProducto(){
 
+    origenAltaCompraV131 = null;
     selector();
     pant("nuevoProducto");
 
@@ -721,7 +832,18 @@ function guardarProd(){
                producto.localizacion === localizacion &&
                (!codigo || !producto.codigoBarras || producto.codigoBarras === codigo);
     });
-    let claveEntrada = existente ? claveProducto(existente) : claveParaEntrada(nombre,codigo);
+    // Si venimos de la compra, respetamos la identidad elegida incluso
+    // cuando hay dos referencias con el mismo nombre comercial.
+    const grupoOrigen = origenAltaCompraV131 ? productosGrupo(origenAltaCompraV131) : [];
+    const coincidenteOrigen = grupoOrigen.find(p =>
+        (codigo && String(p.codigoBarras || "") === codigo) ||
+        (!codigo && claveNombre(p.nombre) === claveNombre(nombre)));
+    if(coincidenteOrigen){
+        existente = grupoOrigen.find(p => p.localizacion === localizacion) || null;
+    }
+    let claveEntrada = coincidenteOrigen ? origenAltaCompraV131 : (existente ? claveProducto(existente) : claveParaEntrada(nombre,codigo));
+    const ajusteCompra = resolverAltaCompraV131(claveEntrada,nombre,cantidad);
+    if(!ajusteCompra.autorizada) return;
 
     if(existente){
 
@@ -772,9 +894,11 @@ function guardarProd(){
     }
 
     cancelarDeshacer();
-    registrarEntradaCompra(claveEntrada,cantidad);
+    if(ajusteCompra.clave) registrarEntradaCompra(ajusteCompra.clave,cantidad);
     saveProd();
     guardarEstadoCompra();
+    origenAltaCompraV131 = null;
+    if(codigo) solicitarFotoGrupo(claveEntrada,codigo);
 
     document.getElementById("nombreProd").value = "";
     document.getElementById("cantidad").value = 1;
@@ -820,6 +944,7 @@ function abrirLoc(nombre){
 
     document.getElementById("tituloLoc").textContent = nombre;
     document.getElementById("buscarArmario").value = "";
+    sincronizarAgotadosV131();
 
     mostrarProductosLocalizacion();
 }
@@ -842,6 +967,7 @@ function mostrarProductosLocalizacion(modo="armario"){
                 const p = item.producto;
                 if(modo === "consumo") return codigo && String(p.codigoBarras || "") === codigo;
                 if(modo === "armario" && p.localizacion !== localizacionAbierta) return false;
+                if(!mostrarAgotadosV131 && totalProducto(p) === 0) return false;
                 return consulta.split(" ").every(palabra => {
                     const nombre = normalizarBusqueda(p.nombre);
                     return nombre.includes(palabra) ||
@@ -881,6 +1007,7 @@ function mostrarProductosLocalizacion(modo="armario"){
 
         let fila = document.createElement("div");
         fila.className = "prod";
+        fila.setAttribute("data-grupo",claveProducto(producto));
 
         let info = document.createElement("div");
         info.className = "prod-info";
@@ -892,7 +1019,10 @@ function mostrarProductosLocalizacion(modo="armario"){
         cantidadTexto.className = "cantidad-texto";
         cantidadTexto.textContent = "Unidades: " + cantidadTotal;
 
-        info.appendChild(nombre);
+        const encabezadoFoto = document.createElement("div");
+        encabezadoFoto.className = "foto-titulo";
+        encabezadoFoto.append(crearMiniFoto(claveProducto(producto),true),nombre);
+        info.appendChild(encabezadoFoto);
         info.appendChild(cantidadTexto);
 
         const lotesVisibles = producto.lotes.filter(lote => lote.cantidad > 0).sort(ordenarCaducidadesV13);
@@ -998,6 +1128,13 @@ function mostrarProductosLocalizacion(modo="armario"){
             editar.className = "boton-texto";
             editar.textContent = "Ajustar stock mín./máx.";
             editar.onclick = event => { event.stopPropagation(); abrirReglaStock(producto); };
+            if(cantidadTotal > 0 && localizaciones.some(l=>l!==producto.localizacion)){
+                const mover = document.createElement("button");
+                mover.className = "boton-texto";
+                mover.textContent = "Mover producto";
+                mover.onclick = event => { event.stopPropagation(); abrirMover(producto); };
+                acciones.appendChild(mover);
+            }
             acciones.appendChild(editar);
             fila.appendChild(acciones);
         }
@@ -1218,6 +1355,7 @@ async function codigoLeido(codigo){
 
         if(datos.status === 1 && datos.product){
 
+            recordarImagenOFFV131(codigo,datos.product);
             const nombre =
                 datos.product.product_name_es ||
                 datos.product.product_name ||
@@ -1484,6 +1622,8 @@ function mostrarBusquedaGeneral(){
     const q=normalizarBusqueda(document.getElementById("buscarGeneral").value);
     document.getElementById("resultadosGeneral").classList.toggle("oculto",!q);
     document.getElementById("listaLoc").classList.toggle("oculto",!!q);
+    document.getElementById("filtrosGeneralV131").classList.toggle("oculto",!q);
+    sincronizarAgotadosV131();
     if(q) mostrarProductosLocalizacion("general");
 }
 function fechaOrdenV13(fecha){
@@ -1502,6 +1642,7 @@ function refrescarVista(){
     else if(!document.getElementById("principal").classList.contains("oculto")) mostrarBusquedaGeneral();
     else if(!document.getElementById("compra").classList.contains("oculto")) mostrarCompra();
     else if(!document.getElementById("consumir").classList.contains("oculto")) mostrarProductosLocalizacion("consumo");
+    else if(!document.getElementById("caducidades").classList.contains("oculto")) mostrarCaducidades();
 }
 function confirmarRetirada(){
     const elegida=document.querySelector('input[name="loteRetirada"]:checked');
@@ -1566,7 +1707,10 @@ function bloqueCompra(clave,modo){
     const grupo=productosGrupo(clave);
     const fila=elementoCompra("div",undefined,"compra-fila");
     const header=elementoCompra("div",undefined,"compra-cabecera");
-    header.append(elementoCompra("strong",r.nombre || nombreGrupo(clave)),elementoCompra("span",modo==="pendiente" ? n.pendiente+" ud." : n.compradas+" ud.","compra-cifra"));
+    const titulo=elementoCompra("div",undefined,"foto-titulo");
+    if(grupo.length) titulo.append(crearMiniFoto(clave,true));
+    titulo.append(elementoCompra("strong",r.nombre || nombreGrupo(clave)));
+    header.append(titulo,elementoCompra("span",modo==="pendiente" ? n.pendiente+" ud." : n.compradas+" ud.","compra-cifra"));
     fila.append(header);
     const ubicaciones=[...new Set(grupo.map(p=>p.localizacion))].join(" · ");
     const partes=[];
@@ -1603,11 +1747,8 @@ function mostrarCompra(){
     comprados.append(elementoCompra("h2","Comprados · pendientes de guardar","grupo-compra"));
     if(!listaC.length) comprados.append(elementoCompra("p","No hay unidades compradas pendientes de alta.","compra-vacio"));
     listaC.forEach(k=>comprados.append(bloqueCompra(k,"compradas")));
-    const dl=document.getElementById("catalogoCompra");
-    dl.replaceChildren();
-    [...new Set(productos.map(p=>p.nombre))].sort((a,b)=>a.localeCompare(b,"es")).forEach(n=>{
-        const o=document.createElement("option"); o.value=n; dl.append(o);
-    });
+    document.getElementById("btnCompartirCompra").disabled = !listaP.length;
+    mostrarSugerenciasCompra();
 }
 function marcarCompra(clave,cambio){
     const r=estadoCompra[clave];
@@ -1623,13 +1764,24 @@ function anadirCompraManual(){
     const unidades=document.getElementById("cantidadCompraManual");
     const nombre=input.value.trim(), cantidad=Number(unidades.value);
     if(!nombre || !Number.isSafeInteger(cantidad) || cantidad<1){ alert("Escribe un producto y una cantidad entera mayor que cero.");return; }
-    const coincidencias=[...new Set(productos.filter(p=>claveNombre(p.nombre)===claveNombre(nombre)).map(claveProducto))];
-    if(coincidencias.length>1){ alert("Hay varios productos con ese nombre. Escribe un nombre más específico.");return; }
-    const clave=coincidencias[0] || claveNombre(nombre);
+    const exactas=[...new Set(productos.filter(p=>claveNombre(p.nombre)===claveNombre(nombre)).map(claveProducto))];
+    const sugeridas=buscarProductosCompraV131(nombre);
+    let clave=seleccionManualV131 && productosGrupo(seleccionManualV131).length ? seleccionManualV131 : null;
+    if(!clave && exactas.length===1 && !nuevoManualV131) clave=exactas[0];
+    if(!clave && !nuevoManualV131 && sugeridas.length){
+        document.getElementById("seleccionCompraTexto").textContent="Selecciona uno de los productos existentes o pulsa «Añadir como producto nuevo».";
+        return;
+    }
+    if(!clave && exactas.length){
+        document.getElementById("seleccionCompraTexto").textContent="Ese nombre ya está registrado. Elige la referencia correcta o un nombre distinto.";
+        return;
+    }
+    clave=clave || claveNombre(nombre);
     cancelarDeshacer();
-    const r=obtenerRegla(clave,nombre);
+    const r=obtenerRegla(clave,productosGrupo(clave).length ? nombreGrupo(clave) : nombre);
     r.manual=(r.manual || 0)+cantidad;
     input.value=""; unidades.value=1;
+    seleccionManualV131=null; nuevoManualV131=false;
     guardarEstadoCompra(); mostrarCompra();
 }
 function quitarManual(clave){
@@ -1647,6 +1799,7 @@ function abrirAltaCompra(clave){
     }
     const grupo=productosGrupo(clave);
     abrirProducto();
+    origenAltaCompraV131=clave;
     document.getElementById("nombreProd").value=nombreGrupo(clave);
     document.getElementById("cantidad").value=r.compradas;
     document.getElementById("caducidad").value="";
@@ -1725,7 +1878,494 @@ function buscarCodigoConsumo(){
 document.getElementById("codigoConsumo").addEventListener("keydown",event=>{if(event.key==="Enter") buscarCodigoConsumoManual();});
 
 
+// v13.1 — funciones añadidas. Las claves de stock y compras de v13 se mantienen.
+let mostrarAgotadosV131 = true;
+try { mostrarAgotadosV131 = localStorage.getItem("miAlacenaMostrarAgotadosV131") !== "no"; } catch(e){}
+let seleccionManualV131 = null;
+let nuevoManualV131 = false;
+let origenAltaCompraV131 = null;
+let trasladoV131 = null;
+
+function sincronizarAgotadosV131(){
+    document.getElementById("mostrarAgotadosGeneral").checked=mostrarAgotadosV131;
+    document.getElementById("mostrarAgotadosArmario").checked=mostrarAgotadosV131;
+}
+function cambiarMostrarAgotados(valor){
+    mostrarAgotadosV131=!!valor;
+    try{localStorage.setItem("miAlacenaMostrarAgotadosV131",valor?"si":"no");}catch(e){}
+    sincronizarAgotadosV131();
+    refrescarVista();
+}
+function verTodosArmarios(){
+    document.getElementById("buscarGeneral").value="";
+    mostrarBusquedaGeneral();
+}
+
+function buscarProductosCompraV131(consulta){
+    const q=normalizarBusqueda(consulta);
+    if(!q) return [];
+    const grupos=new Map();
+    productos.forEach(p=>{
+        const codigo=String(p.codigoBarras || "");
+        const nombre=normalizarBusqueda(p.nombre);
+        if(q.split(" ").every(palabra => nombre.includes(palabra) ||
+            (palabra.length>4 && palabra.endsWith("s") && nombre.includes(palabra.slice(0,-1))) ||
+            (palabra.length>5 && palabra.endsWith("es") && nombre.includes(palabra.slice(0,-2))) ||
+            codigo.includes(palabra))){
+            const clave=claveProducto(p);
+            if(!grupos.has(clave)) grupos.set(clave,p);
+        }
+    });
+    return [...grupos.keys()].sort((a,b)=>nombreGrupo(a).localeCompare(nombreGrupo(b),"es"));
+}
+function cambiarBusquedaCompra(){
+    seleccionManualV131=null; nuevoManualV131=false;
+    mostrarSugerenciasCompra();
+}
+function mostrarSugerenciasCompra(){
+    const lista=document.getElementById("sugerenciasCompra");
+    const texto=document.getElementById("seleccionCompraTexto");
+    const input=document.getElementById("nombreCompraManual");
+    const q=input.value.trim();
+    lista.replaceChildren();
+    if(!q){texto.textContent="";return;}
+    if(seleccionManualV131 && productosGrupo(seleccionManualV131).length){
+        texto.textContent="Producto existente seleccionado: "+nombreGrupo(seleccionManualV131);
+        return;
+    }
+    if(nuevoManualV131){
+        texto.textContent="Petición para un producto nuevo. Se registrará cuando lo guardes.";
+        return;
+    }
+    const claves=buscarProductosCompraV131(q);
+    texto.textContent=claves.length ? "Productos existentes" : "No hay coincidencias. Puedes añadir una petición nueva.";
+    claves.forEach(clave=>{
+        const grupo=productosGrupo(clave);
+        const b=elementoCompra("button",undefined,"sugerencia-v131");
+        b.type="button";
+        const cod=grupo.find(p=>p.codigoBarras)?.codigoBarras;
+        b.append(elementoCompra("strong",nombreGrupo(clave)),elementoCompra("small",
+            [...new Set(grupo.map(p=>p.localizacion))].join(" · ")+" | Stock: "+stockGrupo(clave)+(cod?" | EAN: "+cod:"")));
+        b.onclick=()=>{seleccionManualV131=clave;nuevoManualV131=false;input.value=nombreGrupo(clave);mostrarSugerenciasCompra();};
+        lista.append(b);
+    });
+    if(claves.length && !claves.some(k=>productosGrupo(k).some(p=>claveNombre(p.nombre)===claveNombre(q)))){
+        lista.append(botonCompra("+ Añadir como producto nuevo",()=>{
+            nuevoManualV131=true;seleccionManualV131=null;mostrarSugerenciasCompra();
+        },"boton-texto"));
+    }
+}
+function resolverAltaCompraV131(claveEntrada,nombre,cantidad){
+    const origen=origenAltaCompraV131;
+    if(!origen || origen===claveEntrada) return {autorizada:true,clave:claveEntrada};
+    if(!estadoCompra[origen]?.compradas) return {autorizada:true,clave:claveEntrada};
+    if(!productosGrupo(origen).length){
+        // Una petición genérica puede corresponder a un EAN ya conocido.
+        // Se vinculan solo las unidades que se están guardando, no todo el pedido.
+        const mensaje='La compra "'+nombreGrupo(origen)+'" se guardará como "'+nombre+'".\n\n'+
+            "¿Descontar estas unidades de la petición de compra original?";
+        return confirm(mensaje) ? {autorizada:true,clave:origen} : {autorizada:false,clave:null};
+    }
+    // Si la petición ya tiene una referencia concreta, un EAN distinto no
+    // debe cancelar por error esa compra.
+    return confirm("El producto elegido es distinto del pendiente de guardar. ¿Guardarlo como otro producto sin descontar la compra original?") ?
+        {autorizada:true,clave:null} : {autorizada:false,clave:null};
+}
+
+// Caducidades: la fecha mensual se ordena al final de mes sin inventar ni mostrar un día.
+function diasHastaFechaV131(fecha){
+    const iso=fechaOrdenV13(fecha);
+    const [y,m,d]=iso.split("-").map(Number);
+    const hoy=new Date();
+    return Math.round((Date.UTC(y,m-1,d)-Date.UTC(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()))/86400000);
+}
+function obtenerCaducidadesV131(){
+    const filas=[];
+    productos.forEach(p=>{
+        (Array.isArray(p.lotes)?p.lotes:[]).forEach(l=>{
+            if(l.cantidad>0 && l.caducidad && /^\d{4}-\d{2}(-\d{2})?$/.test(l.caducidad)){
+                filas.push({p,l,dias:diasHastaFechaV131(l.caducidad)});
+            }
+        });
+    });
+    return filas.sort((a,b)=>ordenarCaducidadesV13(a.l,b.l)||a.p.nombre.localeCompare(b.p.nombre,"es")||a.p.localizacion.localeCompare(b.p.localizacion,"es"));
+}
+function abrirCaducidades(){pant("caducidades");mostrarCaducidades();}
+function mostrarCaducidades(){
+    const todas=obtenerCaducidadesV131();
+    const filtro=document.getElementById("filtroCaducidades").value || "todas";
+    const entradas=todas.filter(x=>filtro==="todas" || (filtro==="vencidas"?x.dias<0:x.dias<=Number(filtro)));
+    const lista=document.getElementById("listaCaducidades");
+    lista.replaceChildren();
+    const vencidas=todas.filter(x=>x.dias<0).length;
+    const sinFecha=productos.reduce((n,p)=>n+(Array.isArray(p.lotes)?p.lotes.filter(l=>!l.caducidad).reduce((a,l)=>a+Math.max(0,Number(l.cantidad)||0),0):totalProducto(p)),0);
+    document.getElementById("resumenCaducidades").textContent=entradas.length+" "+(entradas.length===1?"lote con fecha":"lotes con fecha")+" · "+vencidas+" "+(vencidas===1?"vencido":"vencidos")+" · "+sinFecha+" ud. sin fecha";
+    if(!entradas.length) lista.append(elementoCompra("p","No hay lotes que coincidan con este filtro.","compra-vacio"));
+    entradas.forEach(({p,l,dias})=>{
+        const fila=elementoCompra("div",undefined,"cad-fila");
+        const cab=elementoCompra("div",undefined,"cad-cabecera");
+        const titulo=elementoCompra("div",undefined,"foto-titulo");
+        titulo.append(crearMiniFoto(claveProducto(p),true),elementoCompra("strong",p.nombre));
+        const texto=dias<0?"Vencido":dias===0?"Hoy":dias<=30?"En "+dias+" "+(dias===1?"día":"días"):"Vigente";
+        cab.append(titulo,elementoCompra("span",texto,"cad-etiqueta"+(dias<0?" vencida":dias<=30?" proxima":"")));
+        fila.append(cab,elementoCompra("div",formatearFecha(l.caducidad)+" · "+l.cantidad+" "+(l.cantidad===1?"unidad":"unidades")+(l.caducidad.length===7?" · Fin de mes":""),"cad-datos"));
+        fila.append(botonCompra("📍 "+p.localizacion+"  ›",()=>irLoteCaducidad(p),"boton-texto"));
+        lista.append(fila);
+    });
+}
+function irLoteCaducidad(p){
+    abrirLoc(p.localizacion);
+    document.getElementById("buscarArmario").value=p.nombre;
+    mostrarProductosLocalizacion();
+    const fila=[...document.getElementById("listaProd").children].find(e=>e.getAttribute("data-grupo")===claveProducto(p));
+    if(fila){fila.classList.add("foco-caducidad");fila.scrollIntoView?.({block:"nearest",behavior:"smooth"});}
+}
+
+// Traslados: mismo grupo, fechas intactas, una sola escritura de productos.
+// No se invoca registrarEntradaCompra ni restarUnidad.
+function lotesTrasladoV131(p){
+    return (Array.isArray(p.lotes)?p.lotes:[{cantidad:p.cantidad||0,caducidad:""}])
+        .filter(l=>Number(l.cantidad)>0).map(l=>({...l,cantidad:Number(l.cantidad),caducidad:l.caducidad||""}));
+}
+function abrirMover(p){
+    if(!productos.includes(p) || totalProducto(p)<=0) return;
+    const destinos=[...new Set(localizaciones.filter(l=>l!==p.localizacion))];
+    if(!destinos.length){alert("Crea otra localización antes de trasladar productos.");return;}
+    const porFecha=new Map();
+    lotesTrasladoV131(p).forEach(l=>porFecha.set(l.caducidad,(porFecha.get(l.caducidad)||0)+l.cantidad));
+    const lotes=[...porFecha].map(([caducidad,cantidad])=>({caducidad,cantidad})).sort(ordenarCaducidadesV13);
+    const destino=document.getElementById("destinoMover");
+    destino.replaceChildren();
+    destinos.forEach(n=>{const o=elementoCompra("option",n);o.value=n;destino.append(o);});
+    destino.value=destinos[0];
+    document.getElementById("nombreMover").textContent=p.nombre+" · Desde "+p.localizacion+" · "+totalProducto(p)+" ud.";
+    const cont=document.getElementById("lotesMover");
+    cont.replaceChildren();
+    trasladoV131={p,lotes,inputs:[]};
+    lotes.forEach((l,i)=>{
+        const fila=elementoCompra("label",undefined,"lote-mover");
+        const info=document.createElement("span");
+        info.append(elementoCompra("strong",l.caducidad?formatearFecha(l.caducidad):"Sin fecha"),elementoCompra("small",l.cantidad+" ud. disponibles"));
+        const cantidad=document.createElement("input");
+        cantidad.type="number";cantidad.min="0";cantidad.max=String(l.cantidad);cantidad.step="1";cantidad.value=lotes.length===1?"1":"0";
+        cantidad.setAttribute("aria-label","Unidades a mover del lote "+(l.caducidad?formatearFecha(l.caducidad):"sin fecha"));
+        cantidad.oninput=calcularMover;
+        trasladoV131.inputs.push(cantidad);
+        fila.append(info,cantidad);cont.append(fila);
+    });
+    document.getElementById("errorMover").textContent="";
+    calcularMover();
+    document.getElementById("dialogMover").showModal();
+}
+function cantidadesMoverV131(){
+    if(!trasladoV131) return null;
+    const nums=trasladoV131.inputs.map(x=>x.value===""?NaN:Number(x.value));
+    if(nums.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>trasladoV131.lotes[i].cantidad)) return null;
+    return nums;
+}
+function calcularMover(){
+    const nums=cantidadesMoverV131();
+    const total=nums?nums.reduce((a,b)=>a+b,0):0;
+    document.getElementById("resumenMover").textContent=nums?"Se trasladarán "+total+" "+(total===1?"unidad":"unidades")+".":"Revisa las cantidades de cada lote.";
+    document.getElementById("confirmarMover").disabled=!nums||!total;
+}
+function seleccionarTodosMover(){
+    if(!trasladoV131)return;
+    trasladoV131.inputs.forEach((x,i)=>x.value=String(trasladoV131.lotes[i].cantidad));
+    calcularMover();
+}
+function confirmarTraslado(){
+    const t=trasladoV131, nums=cantidadesMoverV131(), error=document.getElementById("errorMover");
+    const destino=document.getElementById("destinoMover").value;
+    if(!t || !nums || !nums.some(n=>n>0) || !productos.includes(t.p) || !localizaciones.includes(destino) || destino===t.p.localizacion){
+        error.textContent="Revisa el destino y las cantidades.";return;
+    }
+    const p=t.p, clave=claveProducto(p);
+    const objetivo=productos.find(x=>x.localizacion===destino&&claveProducto(x)===clave);
+    const codigo=p.codigoBarras || productosGrupo(clave).find(x=>x.codigoBarras)?.codigoBarras || "";
+    if(codigo && productos.some(x=>x.localizacion===destino && String(x.codigoBarras||"")===String(codigo) && claveProducto(x)!==clave)){
+        error.textContent="Hay otra ficha con ese código en el destino. No se ha movido nada.";return;
+    }
+    const origenLotes=lotesTrasladoV131(p);
+    const destinoLotes=objetivo?lotesTrasladoV131(objetivo):[];
+    for(let i=0;i<t.lotes.length;i++){
+        const fecha=t.lotes[i].caducidad, cantidad=nums[i];
+        if(!cantidad) continue;
+        const stockFecha=origenLotes.filter(l=>l.caducidad===fecha).reduce((a,l)=>a+l.cantidad,0);
+        if(stockFecha<cantidad){error.textContent="Las existencias han cambiado. Vuelve a abrir el traslado.";return;}
+        let restante=cantidad;
+        origenLotes.filter(l=>l.caducidad===fecha).forEach(l=>{
+            const coger=Math.min(restante,l.cantidad);l.cantidad-=coger;restante-=coger;
+        });
+        const lote=destinoLotes.find(l=>l.caducidad===fecha);
+        if(lote) lote.cantidad+=cantidad;
+        else destinoLotes.push({cantidad,caducidad:fecha});
+    }
+    const restantes=origenLotes.filter(l=>l.cantidad>0);
+    const anterior=productos;
+    const actualOrigen={...p,lotes:restantes};delete actualOrigen.cantidad;
+    const actualDestino=objetivo?{...objetivo,codigoBarras:objetivo.codigoBarras||codigo,lotes:destinoLotes}:
+        {nombre:p.nombre,localizacion:destino,codigoBarras:codigo,claveCompra:clave,lotes:destinoLotes};
+    delete actualDestino.cantidad;
+    productos=productos.flatMap(x=>x===p?(restantes.length?[actualOrigen]:[]):x===objetivo?[actualDestino]:[x]);
+    if(!objetivo) productos.push(actualDestino);
+    try{saveProd();}catch(e){productos=anterior;error.textContent="No se pudo guardar el traslado. No se ha movido nada.";return;}
+    cancelarDeshacer();
+    trasladoV131=null;
+    document.getElementById("dialogMover").close();
+    refrescarVista();
+}
+
+// Compartir exclusivamente lo pendiente de comprar; no cambia ninguna cantidad.
+function textoListaCompraV131(){
+    const pendientes=Object.keys(estadoCompra).map(clave=>({nombre:nombreGrupo(clave),n:necesidadCompra(clave).pendiente})).filter(x=>x.n>0).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
+    if(!pendientes.length)return "";
+    return ["🛒 Lista de la compra","",...pendientes.map(x=>"☐ "+x.n+" ud. — "+x.nombre),"","Total: "+pendientes.reduce((a,x)=>a+x.n,0)+" unidades","Mi Alacena"].join("\n");
+}
+async function compartirCompra(){
+    const texto=textoListaCompraV131();
+    if(!texto) return;
+    if(typeof navigator.share==="function"){
+        try{await navigator.share({title:"Lista de la compra",text:texto});return;}
+        catch(e){if(e?.name==="AbortError")return;}
+    }
+    document.getElementById("textoCompartir").value=texto;
+    document.getElementById("estadoCompartir").textContent="Puedes copiar la lista o abrir WhatsApp.";
+    document.getElementById("dialogCompartir").showModal();
+}
+async function copiarListaCompra(){
+    const campo=document.getElementById("textoCompartir"),estado=document.getElementById("estadoCompartir");
+    try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(campo.value);estado.textContent="Lista copiada.";return;}
+    catch(e){campo.focus();campo.select();estado.textContent="Selecciona Copiar en el menú del teléfono.";}
+}
+function abrirWhatsAppCompra(){
+    const texto=document.getElementById("textoCompartir").value;
+    if(texto) window.open("https://wa.me/?text="+encodeURIComponent(texto),"_blank","noopener,noreferrer");
+}
+
+// Fotografías locales separadas del inventario y sin duplicarlas por lote.
+// IndexedDB evita llenar el pequeño cupo de localStorage con imágenes.
+let dbFotosV131=null;
+const fotosCacheV131=new Map();
+const lecturasFotosV131=new Map();
+const trabajosFotosV131=new Map();
+const revisionesFotosV131=new Map();
+const urlsOFFV131=new Map();
+const intentosFotosV131=new Map();
+let colaOFFV131=Promise.resolve();
+let claveFotoV131=null;
+let fotoOcupadaV131=false;
+function revisionFotoV131(clave){return revisionesFotosV131.get(clave)||0;}
+function nuevaRevisionFotoV131(clave){const r=revisionFotoV131(clave)+1;revisionesFotosV131.set(clave,r);return r;}
+function abrirDBFotosV131(){
+    if(dbFotosV131) return dbFotosV131;
+    dbFotosV131=new Promise((resolve,reject)=>{
+        if(typeof indexedDB==="undefined"){reject(Error("No hay almacenamiento de fotos."));return;}
+        const req=indexedDB.open("MiAlacenaFotos",1);
+        req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("fotos"))db.createObjectStore("fotos");};
+        req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();dbFotosV131=null;};resolve(db);};
+        req.onerror=()=>reject(req.error||Error("No se pudo abrir la base de fotos."));
+        req.onblocked=()=>reject(Error("Cierra otras pestañas de Mi Alacena."));
+    }).catch(e=>{dbFotosV131=null;throw e;});
+    return dbFotosV131;
+}
+async function leerFotoV131(clave){
+    if(fotosCacheV131.has(clave))return fotosCacheV131.get(clave);
+    if(lecturasFotosV131.has(clave))return lecturasFotosV131.get(clave);
+    const rev=revisionFotoV131(clave);
+    const tarea=(async()=>{
+        const db=await abrirDBFotosV131();
+        const valor=await new Promise((resolve,reject)=>{
+            const r=db.transaction("fotos","readonly").objectStore("fotos").get(clave);
+            r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);
+        });
+        if(revisionFotoV131(clave)===rev && !fotosCacheV131.has(clave)) fotosCacheV131.set(clave,valor);
+        return fotosCacheV131.has(clave)?fotosCacheV131.get(clave):valor;
+    })();
+    lecturasFotosV131.set(clave,tarea);
+    try{return await tarea;}finally{lecturasFotosV131.delete(clave);}
+}
+async function escribirFotoV131(clave,registro,rev){
+    const db=await abrirDBFotosV131();
+    if(revisionFotoV131(clave)!==rev)return false;
+    await new Promise((resolve,reject)=>{
+        const tx=db.transaction("fotos","readwrite");
+        tx.objectStore("fotos").put(registro,clave);
+        tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Foto no guardada."));
+    });
+    if(revisionFotoV131(clave)!==rev)return false;
+    fotosCacheV131.set(clave,registro);
+    actualizarFotosVisiblesV131(clave);
+    return true;
+}
+function imagenOFFV131(p){
+    const url=p?.image_front_small_url || p?.image_front_url || p?.image_small_url || p?.image_url;
+    if(typeof url!=="string")return "";
+    try{const u=new URL(url);return u.protocol==="https:"&&u.hostname.endsWith(".openfoodfacts.org")?u.href:"";}catch(e){return "";}
+}
+function recordarImagenOFFV131(codigo,p){urlsOFFV131.set(String(codigo),imagenOFFV131(p));}
+function codigoFotoGrupoV131(clave){return String(productosGrupo(clave).find(p=>p.codigoBarras)?.codigoBarras||"");}
+async function buscarUrlOFFV131(codigo){
+    codigo=String(codigo);
+    if(urlsOFFV131.has(codigo))return urlsOFFV131.get(codigo);
+    // Serializa consultas de miniaturas antiguas sin saturar Open Food Facts.
+    const tarea=colaOFFV131.catch(()=>{}).then(async()=>{
+        if(urlsOFFV131.has(codigo))return urlsOFFV131.get(codigo);
+        const res=await fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(codigo)+".json?fields=image_front_small_url,image_front_url,image_small_url,image_url");
+        if(res.status===404){urlsOFFV131.set(codigo,"");return "";}
+        if(!res.ok)throw Error("No se pudo consultar la imagen.");
+        const data=await res.json();
+        const url=data.status===1?imagenOFFV131(data.product):"";
+        urlsOFFV131.set(codigo,url);
+        return url;
+    });
+    colaOFFV131=tarea.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,700)));
+    return tarea;
+}
+function reducirFotoV131(archivo){
+    return new Promise((resolve,reject)=>{
+        if(!archivo || archivo.size>35*1024*1024){reject(Error("La imagen es demasiado grande."));return;}
+        const url=URL.createObjectURL(archivo);
+        const img=new Image();
+        img.onload=()=>{
+            try{
+                const escala=Math.min(1,360/Math.max(img.naturalWidth,img.naturalHeight));
+                const canvas=document.createElement("canvas");
+                canvas.width=Math.max(1,Math.round(img.naturalWidth*escala));canvas.height=Math.max(1,Math.round(img.naturalHeight*escala));
+                const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(img,0,0,canvas.width,canvas.height);
+                const data=canvas.toDataURL("image/jpeg",.82);
+                if(!data.startsWith("data:image/jpeg"))throw Error("No se pudo reducir la foto.");
+                resolve(data);
+            }catch(e){reject(e);}finally{URL.revokeObjectURL(url);}
+        };
+        img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("No se pudo abrir esa imagen. Prueba otra foto."));};
+        img.src=url;
+    });
+}
+async function fotoAutomaticaV131(clave,codigo,rev){
+    const url=await buscarUrlOFFV131(codigo);
+    if(!url || revisionFotoV131(clave)!==rev)return null;
+    // Si el servidor permite descargar la imagen, queda disponible sin conexión.
+    let registro;
+    try{
+        const r=await fetch(url);
+        if(!r.ok)throw Error("Imagen no disponible");
+        const blob=await r.blob();
+        const datos=await reducirFotoV131(blob);
+        registro={tipo:"automatica",imagen:datos,url};
+    }catch(e){registro={tipo:"remota",imagen:url,url};}
+    if(revisionFotoV131(clave)!==rev)return null;
+    const guardada=await escribirFotoV131(clave,registro,rev);
+    return guardada?registro:null;
+}
+async function solicitarFotoGrupo(clave,codigo){
+    try{
+        const rev=revisionFotoV131(clave);
+        const foto=await leerFotoV131(clave);
+        // Una URL remota es un respaldo si no se pudo descargar la foto.
+        // Se reintenta guardarla localmente sin reemplazar nunca una foto propia.
+        if((foto && foto.tipo!=="remota") || !codigo || revisionFotoV131(clave)!==rev || (fotoOcupadaV131 && claveFotoV131===clave))return foto;
+        if(trabajosFotosV131.has(clave))return trabajosFotosV131.get(clave);
+        if(Date.now()-(intentosFotosV131.get(clave)||0)<10*60*1000)return foto;
+        intentosFotosV131.set(clave,Date.now());
+        const tarea=fotoAutomaticaV131(clave,codigo,rev).catch(()=>null);
+        trabajosFotosV131.set(clave,tarea);
+        try{return await tarea;}finally{trabajosFotosV131.delete(clave);}
+    }catch(e){return null;}
+}
+function pintarMiniFotoV131(b,registro){
+    b.replaceChildren();
+    if(!registro?.imagen){b.textContent="+ Foto";return;}
+    const img=document.createElement("img");
+    img.alt="Foto del producto";img.loading="lazy";img.src=registro.imagen;
+    img.onerror=()=>{b.replaceChildren();b.textContent="+ Foto";};
+    b.append(img);
+}
+function crearMiniFoto(clave,editable){
+    const b=elementoCompra("button","+ Foto","mini-foto");
+    b.type="button";b.setAttribute("data-foto-grupo",clave);b.setAttribute("aria-label","Ver o cambiar foto de "+nombreGrupo(clave));
+    if(editable)b.onclick=e=>{e.stopPropagation();abrirFotoV131(clave);};
+    else b.disabled=true;
+    pintarMiniFotoV131(b,fotosCacheV131.get(clave));
+    solicitarFotoGrupo(clave,codigoFotoGrupoV131(clave)).then(r=>pintarMiniFotoV131(b,fotosCacheV131.get(clave)||r));
+    return b;
+}
+function actualizarFotosVisiblesV131(clave){
+    if(document.querySelectorAll) document.querySelectorAll("[data-foto-grupo]").forEach(b=>{
+        if(b.getAttribute("data-foto-grupo")===clave)pintarMiniFotoV131(b,fotosCacheV131.get(clave));
+    });
+    if(claveFotoV131===clave && document.getElementById("dialogFoto").open) pintarDialogFotoV131();
+}
+function pintarDialogFotoV131(){
+    const clave=claveFotoV131;
+    const r=fotosCacheV131.get(clave);
+    const preview=document.getElementById("previewFoto"),estado=document.getElementById("estadoFoto");
+    preview.replaceChildren();
+    if(r?.imagen){
+        const img=document.createElement("img");img.alt="Foto del producto";img.src=r.imagen;
+        img.onerror=()=>{preview.textContent="No se puede cargar la imagen en este momento.";};
+        preview.append(img);
+        estado.textContent=r.tipo==="propia"?"Foto propia guardada en este dispositivo.":r.tipo==="automatica"?"Foto de Open Food Facts, guardada en el dispositivo.":"Foto de Open Food Facts (necesita Internet).";
+    }else{
+        preview.textContent="Sin foto";
+        estado.textContent=r?.tipo==="oculta"?"Foto eliminada. Puedes hacer otra o buscar la de Open Food Facts.":"Puedes hacer una foto o elegir una de tu galería.";
+    }
+    document.getElementById("fotoAutomaticaBtn").disabled=fotoOcupadaV131||!codigoFotoGrupoV131(clave);
+    document.getElementById("quitarFotoBtn").disabled=fotoOcupadaV131||!r?.imagen;
+}
+function bloquearFotoV131(valor){
+    fotoOcupadaV131=valor;
+    ["tomarFotoBtn","elegirFotoBtn","fotoAutomaticaBtn","quitarFotoBtn"].forEach(id=>document.getElementById(id).disabled=valor);
+    if(!valor)pintarDialogFotoV131();
+}
+async function abrirFotoV131(clave){
+    if(fotoOcupadaV131)return;
+    claveFotoV131=clave;
+    document.getElementById("nombreFoto").textContent=nombreGrupo(clave);
+    document.getElementById("dialogFoto").showModal();
+    pintarDialogFotoV131();
+    try{
+        await leerFotoV131(clave);
+        if(claveFotoV131===clave && document.getElementById("dialogFoto").open)pintarDialogFotoV131();
+        solicitarFotoGrupo(clave,codigoFotoGrupoV131(clave));
+    }catch(e){if(claveFotoV131===clave)document.getElementById("estadoFoto").textContent="No se pudo acceder al almacenamiento de fotos.";}
+}
+async function guardarFotoPropiaV131(event){
+    const archivo=event.target.files?.[0];event.target.value="";
+    const clave=claveFotoV131;
+    if(!archivo||!clave||fotoOcupadaV131)return;
+    const rev=nuevaRevisionFotoV131(clave);
+    bloquearFotoV131(true);
+    document.getElementById("estadoFoto").textContent="Preparando la foto…";
+    let error="";
+    try{const datos=await reducirFotoV131(archivo);await escribirFotoV131(clave,{tipo:"propia",imagen:datos},rev);}
+    catch(e){error="No se pudo guardar la foto. "+(e?.message||"Comprueba el espacio disponible.");}
+    finally{bloquearFotoV131(false);if(error)document.getElementById("estadoFoto").textContent=error;}
+}
+async function restaurarFotoAutomatica(){
+    const clave=claveFotoV131,codigo=codigoFotoGrupoV131(clave);
+    if(!codigo||fotoOcupadaV131)return;
+    const rev=nuevaRevisionFotoV131(clave);
+    bloquearFotoV131(true);document.getElementById("estadoFoto").textContent="Buscando en Open Food Facts…";
+    let error="";
+    try{urlsOFFV131.delete(codigo);const r=await fotoAutomaticaV131(clave,codigo,rev);if(!r)error="No hay foto disponible para este código.";}
+    catch(e){error="No se pudo recuperar la foto. Comprueba tu conexión.";}
+    finally{bloquearFotoV131(false);if(error)document.getElementById("estadoFoto").textContent=error;}
+}
+async function quitarFotoV131(){
+    const clave=claveFotoV131;if(!clave||fotoOcupadaV131)return;
+    if(!confirm("¿Quitar la foto de este producto?"))return;
+    const rev=nuevaRevisionFotoV131(clave);
+    bloquearFotoV131(true);
+    let error="";
+    try{await escribirFotoV131(clave,{tipo:"oculta"},rev);}
+    catch(e){error="No se pudo quitar la foto.";}
+    finally{bloquearFotoV131(false);if(error)document.getElementById("estadoFoto").textContent=error;}
+}
+
+
 inicializarClavesCompra();
+sincronizarAgotadosV131();
 mostrarLoc();
 
 </script>

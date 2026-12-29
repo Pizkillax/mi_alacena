@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Mi Alacena</title>
-    <meta id="versionAlacena" name="mi-alacena-version" content="13.4">
+    <meta id="versionAlacena" name="mi-alacena-version" content="13.5">
 
     <style>
         *{box-sizing:border-box}
@@ -402,6 +402,12 @@
         #dialogCopia133 #estadoCopia133:empty{display:none}
         #dialogCopia133 #cerrarCopia133{display:block;margin:10px auto 0}
         #dialogCopia133 #opcionesRestaurar134{border-top:1px solid #e3e1d8;margin-top:12px;padding-top:8px}
+        /* v13.5: controles opcionales de cámara y dictado. */
+        .zoom-camara135{display:flex;align-items:center;gap:12px;margin:12px 0;color:#477a57;font-size:15px}
+        .zoom-camara135 input[type=range]{flex:1;min-width:0;width:auto;padding:0;accent-color:#477a57;border:0;background:transparent;box-shadow:none}
+        .zoom-camara135 output{min-width:3em;text-align:right;font-weight:bold}
+        .zoom-camara135.oculto{display:none}
+        #detenerVoz135{margin-top:10px;width:100%}
         /* v13.4: acciones destructivas discretas */
         .accion-vaciado135{color:#a34848;font-weight:600;min-height:44px}
         .confirmar-vaciado135{background:#a34848;color:white}
@@ -479,6 +485,11 @@
 
         <div id="scannerBox" class="scanner-box oculto">
             <div id="reader"></div>
+            <div id="zoomAlta135" class="zoom-camara135 oculto">
+                <label for="zoomAlta135Rango">Zoom</label>
+                <input id="zoomAlta135Rango" type="range" min="1" max="3" step="0.1" value="1" disabled onchange="cambiarZoom135('alta',this.value)">
+                <output id="zoomAlta135Valor">1×</output>
+            </div>
             <div id="estadoScan" class="estado-scan">
                 Apunta la cámara al código de barras.
             </div>
@@ -509,10 +520,11 @@
             </select>
             <input id="caducidad" type="date">
             <input id="caducidadMes" type="month" class="oculto">
-            <button class="grande" type="button" onclick="dictarFecha()">🎙️ Dictar fecha</button>
+            <button id="btnDictar135" class="grande" type="button" onclick="dictarFecha()">🎙️ Dictar fecha</button>
             <div id="vozFechaBox" class="voz-fecha-box oculto">
                 <div id="estadoFecha" class="estado-fecha" role="status"></div>
                 <div id="fechaDetectada" class="fecha-detectada"></div>
+                <button id="detenerVoz135" class="grande secundario oculto" type="button" onclick="cancelarDictado135()">Detener escucha</button>
             </div>
         </div>
 
@@ -562,6 +574,11 @@
         <button class="grande" onclick="iniciarEscanerConsumo()">Escanear código de barras</button>
         <div id="scannerConsumoBox" class="scanner-box oculto">
             <div id="readerConsumo"></div>
+            <div id="zoomConsumo135" class="zoom-camara135 oculto">
+                <label for="zoomConsumo135Rango">Zoom</label>
+                <input id="zoomConsumo135Rango" type="range" min="1" max="3" step="0.1" value="1" disabled onchange="cambiarZoom135('consumo',this.value)">
+                <output id="zoomConsumo135Valor">1×</output>
+            </div>
             <button class="grande secundario" onclick="cerrarEscanerConsumo()">Cerrar cámara</button>
         </div>
         <div class="codigo-manual">
@@ -760,8 +777,6 @@ let productos =
 
 let localizacionAbierta = null;
 
-let html5QrCode = null;
-let escanerActivo = false;
 let procesandoCodigo = false;
 
 
@@ -885,6 +900,10 @@ function borrarLocalizacion(nombre){
 function pant(id){
 
     if(id !== "consumir") cerrarEscanerConsumo();
+    if(id !== "nuevoProducto"){
+        if(reconocimientoFecha) reiniciarVozFecha();
+        if(camarasV135.alta.sesion) cerrarEscaner();
+    }
     ["principal","nuevoProducto","verLoc","consumir","compra","caducidades"].forEach(function(x){
 
         document
@@ -1388,71 +1407,136 @@ function formatearFecha(fecha){
     return partes[2] + "/" + partes[1] + "/" + partes[0];
 }
 
-async function iniciarEscaner(){
-
-    const box = document.getElementById("scannerBox");
-    const estado = document.getElementById("estadoScan");
-
-    box.classList.remove("oculto");
-
-    if(escanerActivo){
-        return;
-    }
-
-    procesandoCodigo = false;
-    estado.textContent = "Abriendo cámara...";
-
+// v13.5 — mejoras de cámara compartidas por alta y consumo; sin cambiar el reconocimiento de productos.
+const camarasV135 = {
+    alta:{reader:"reader",box:"scannerBox",estado:"estadoScan",zoom:"zoomAlta135",sesion:null},
+    consumo:{reader:"readerConsumo",box:"scannerConsumoBox",estado:"estadoConsumo",zoom:"zoomConsumo135",sesion:null}
+};
+function configCamara135(mejorada){
+    if(!mejorada) return {fps:10,qrbox:{width:280,height:140},aspectRatio:1.777778};
+    return {
+        fps:15,
+        qrbox:(w,h)=>({width:Math.min(w,Math.max(50,Math.floor(w*0.92))),height:Math.min(h,Math.max(50,Math.floor(h*0.62)))}),
+        videoConstraints:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720},aspectRatio:{ideal:16/9}}
+    };
+}
+function ocultarZoom135(camara){
+    document.getElementById(camara.zoom).classList.add("oculto");
+    document.getElementById(camara.zoom+"Rango").disabled=true;
+}
+async function limpiarLector135(lector){
+    if(!lector) return;
+    try{await lector.stop();}catch(e){}
+    try{await lector.clear();}catch(e){}
+}
+async function opcionesCamara135(camara,sesion){
+    const lector=sesion.lector;
+    const vigente=()=>camara.sesion===sesion&&!sesion.cancelada&&!sesion.leido;
+    if(!vigente()||!lector||typeof lector.getRunningTrackCapabilities!=="function"||typeof lector.applyVideoConstraints!=="function") return;
     try{
-
-        html5QrCode = new Html5Qrcode("reader");
-
-        const config = {
-            fps:10,
-            qrbox:{width:280,height:140},
-            aspectRatio:1.777778
-        };
-
-        await html5QrCode.start(
-            { facingMode:"environment" },
-            config,
-            codigoLeido,
-            function(){}
-        );
-
-        escanerActivo = true;
-        estado.textContent = "Apunta la cámara al código de barras.";
-
-    }catch(error){
-
-        estado.textContent =
-            "No se pudo abrir la cámara. La app necesita ejecutarse desde HTTPS y tener permiso de cámara.";
-
-        escanerActivo = false;
-    }
+        const capacidades=lector.getRunningTrackCapabilities();
+        if(!capacidades||!vigente()) return;
+        if(Array.isArray(capacidades.focusMode)&&capacidades.focusMode.includes("continuous")){
+            try{await lector.applyVideoConstraints({advanced:[{focusMode:"continuous"}]});}catch(e){}
+        }
+        if(!vigente()) return;
+        const z=capacidades.zoom;
+        if(!z||!Number.isFinite(z.min)||!Number.isFinite(z.max)||z.max<=z.min||typeof lector.getRunningTrackSettings!=="function") return;
+        const actual=Number(lector.getRunningTrackSettings().zoom);
+        if(!Number.isFinite(actual)||actual<z.min||actual>z.max) return;
+        const rango=document.getElementById(camara.zoom+"Rango");
+        rango.min=String(z.min);rango.max=String(z.max);rango.step=String(Number.isFinite(z.step)&&z.step>0?z.step:"any");
+        rango.value=String(actual);rango.disabled=false;
+        document.getElementById(camara.zoom+"Valor").textContent=Number(actual.toFixed(2))+"×";
+        document.getElementById(camara.zoom).classList.remove("oculto");
+    }catch(e){/* Una función opcional no debe interrumpir la lectura. */}
 }
-
-
+async function cambiarZoom135(tipo,valor){
+    const camara=camarasV135[tipo], sesion=camara.sesion;
+    if(!sesion||sesion.cancelada||sesion.leido||!sesion.lector||sesion.ajustandoZoom) return;
+    const rango=document.getElementById(camara.zoom+"Rango"), lector=sesion.lector;
+    let zoom=Number(valor);
+    if(!Number.isFinite(zoom)||zoom<Number(rango.min)||zoom>Number(rango.max)) return;
+    sesion.ajustandoZoom=true;rango.disabled=true;
+    try{
+        await lector.applyVideoConstraints({advanced:[{zoom}]});
+        const actual=Number(lector.getRunningTrackSettings().zoom);
+        if(Number.isFinite(actual)) zoom=actual;
+        if(camara.sesion===sesion&&!sesion.cancelada&&!sesion.leido){
+            rango.value=String(zoom);
+            document.getElementById(camara.zoom+"Valor").textContent=Number(zoom.toFixed(2))+"×";
+            rango.disabled=false;
+        }
+    }catch(e){if(camara.sesion===sesion) ocultarZoom135(camara);}
+    finally{sesion.ajustandoZoom=false;}
+}
+async function comenzarCamara135(tipo,alLeer){
+    const camara=camarasV135[tipo];
+    if(camara.sesion) return;
+    const box=document.getElementById(camara.box), estado=document.getElementById(camara.estado);
+    box.classList.remove("oculto");ocultarZoom135(camara);
+    estado.textContent="Abriendo cámara…";
+    const sesion={lector:null,cancelada:false,leido:false,inicio:null,cierre:null,ajustandoZoom:false,error:null};
+    camara.sesion=sesion;
+    const vigente=()=>camara.sesion===sesion&&!sesion.cancelada;
+    sesion.inicio=Promise.resolve().then(async()=>{
+        // Primero la configuración adaptativa. Si el dispositivo la rechaza, recuperar la anterior.
+        for(const mejorada of [true,false]){
+            if(!vigente()) return;
+            let lector=null;
+            try{
+                lector=new Html5Qrcode(camara.reader);sesion.lector=lector;
+                await lector.start({facingMode:"environment"},configCamara135(mejorada),codigo=>{
+                    if(!vigente()||sesion.leido||sesion.lector!==lector) return;
+                    sesion.leido=true;
+                    return alLeer(codigo);
+                },()=>{});
+                if(vigente()&&!sesion.leido){
+                    estado.textContent="Apunta al código de barras. Aléjalo un poco si no enfoca.";
+                    // No retrasar el cierre o la detección si un ajuste de cámara tarda.
+                    opcionesCamara135(camara,sesion);
+                }
+                return;
+            }catch(e){
+                // No volver a abrir la cámara si el usuario ha negado el permiso.
+                await limpiarLector135(lector);
+                if(sesion.lector===lector) sesion.lector=null;
+                if(!vigente()) return;
+                const error=String(e?.name||"")+" "+String(e?.message||e);
+                sesion.error=e;
+                if(!mejorada||/notallowederror|permission denied|permission dismissed|securityerror/i.test(error)) break;
+            }
+        }
+        if(vigente()&&!sesion.leido){
+            estado.textContent="No se pudo abrir la cámara. Comprueba los permisos o introduce el producto manualmente.";
+            ocultarZoom135(camara);camara.sesion=null;
+        }
+    });
+    await sesion.inicio;
+}
+async function cerrarCamara135(tipo){
+    const camara=camarasV135[tipo];
+    document.getElementById(camara.box).classList.add("oculto");ocultarZoom135(camara);
+    const sesion=camara.sesion;
+    if(!sesion) return;
+    if(sesion.cierre) return sesion.cierre;
+    sesion.cancelada=true;
+    sesion.cierre=(async()=>{
+        try{await sesion.inicio;}catch(e){}
+        await limpiarLector135(sesion.lector);
+        if(camara.sesion===sesion) camara.sesion=null;
+    })();
+    return sesion.cierre;
+}
+async function iniciarEscaner(){
+    if(camarasV135.alta.sesion) return;
+    procesandoCodigo=false;
+    await comenzarCamara135("alta",codigoLeido);
+}
 async function cerrarEscaner(){
-
-    if(html5QrCode && escanerActivo){
-
-        try{
-            await html5QrCode.stop();
-            await html5QrCode.clear();
-        }catch(error){}
-    }
-
-    html5QrCode = null;
-    escanerActivo = false;
-    procesandoCodigo = false;
-
-    const box = document.getElementById("scannerBox");
-
-    if(box){
-        box.classList.add("oculto");
-    }
+    await cerrarCamara135("alta");
+    procesandoCodigo=false;
 }
-
 
 async function codigoLeido(codigo){
 
@@ -1542,6 +1626,7 @@ async function codigoLeido(codigo){
 
 
 let reconocimientoFecha = null;
+let plazoVoz135 = null;
 
 function cambiarPrecisionFecha(){
     const mes = document.getElementById("precisionFecha").value === "mes";
@@ -1552,72 +1637,107 @@ function cambiarPrecisionFecha(){
     if(mes){ diaInput.value = ""; } else { mesInput.value = ""; }
 }
 
+// Invalidar la sesión antes de abortar: ni un resultado tardío ni un evento de error pueden cambiar la fecha.
+function finalizarVoz135(mensaje){
+    const anterior=reconocimientoFecha;
+    reconocimientoFecha=null;
+    if(plazoVoz135!==null){clearTimeout(plazoVoz135);plazoVoz135=null;}
+    document.getElementById("detenerVoz135").classList.add("oculto");
+    document.getElementById("btnDictar135").textContent="🎙️ Dictar fecha";
+    if(anterior){try{anterior.abort();}catch(e){try{anterior.stop();}catch(e2){}}}
+    if(mensaje!==undefined) document.getElementById("estadoFecha").textContent=mensaje;
+}
 function reiniciarVozFecha(){
-    const anterior = reconocimientoFecha;
-    reconocimientoFecha = null;
-    if(anterior){ try{ anterior.abort(); }catch(e){} }
+    finalizarVoz135();
     document.getElementById("vozFechaBox").classList.add("oculto");
-    document.getElementById("estadoFecha").textContent = "";
-    document.getElementById("fechaDetectada").textContent = "";
+    document.getElementById("estadoFecha").textContent="";
+    document.getElementById("fechaDetectada").textContent="";
 }
-
+function cancelarDictado135(){
+    finalizarVoz135("Dictado detenido. Puedes repetir o introducir la fecha a mano.");
+}
 function interpretarFechaVoz(texto){
-    const meses = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" ");
-    const numeros = "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta".split(" ");
-    let t = texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\bsetiembre\b/g,"septiembre");
-    t = t.replace(/\b(primero|un)\b/g,"uno").replace(/\bveintiun\b/g,"veintiuno");
-    t = t.replace(/\b(dos mil|2000)(?:\s+y)?(?:\s+(treinta y uno|treinta y dos|treinta y tres|treinta y cuatro|treinta y cinco|treinta y seis|treinta y siete|treinta y ocho|treinta y nueve|[a-z]+|\d{1,2}))?/g, (todo, base, resto) => {
-        if(!resto) return "2000";
-        let n = /^\d+$/.test(resto) ? Number(resto) : numeros.indexOf(resto);
-        if(resto.startsWith("treinta y ")) n = 30 + numeros.indexOf(resto.slice(10));
-        return n >= 0 && n < 100 ? String(2000+n) : todo;
+    const meses="enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" ");
+    const numeros="cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve".split(" ");
+    const decenas={veinte:20,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90};
+    const numPalabra=w=>numeros.includes(w)?String(numeros.indexOf(w)):Object.prototype.hasOwnProperty.call(decenas,w)?String(decenas[w]):w==="cien"?"100":w;
+    let t=String(texto||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\bsetiembre\b/g,"septiembre");
+    t=t.replace(/\b(?:primero|un|una)\b/g,"uno").replace(/\bveintiun\b/g,"veintiuno");
+    t=t.replace(/^[\s]*(?:(?:la\s+)?fecha(?:\s+de\s+caducidad)?(?:\s+es)?|caduca(?:\s+(?:el|en))?|vence(?:\s+(?:el|en))?|vencimiento|mes\s+de)\s*[:\-]?\s*/g,"");
+    t=t.replace(/\b2[.,](0\d{2}|100)\b/g,"2$1").replace(/\bveinti\s+(uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b/g,(_,u)=>String(20+numeros.indexOf(u)));
+    t=t.replace(/\b(de|del|el|ano|fecha|caducidad)\b/g," ").replace(/[.,/\-:;!?¿¡]/g," ").trim().replace(/\s+/g," ");
+    t=t.replace(/\b(veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)\s+y\s+(uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b/g,(_,d,u)=>String(decenas[d]+numeros.indexOf(u)));
+    // Convertir años hablados antes de los números independientes.
+    t=t.replace(/\b(?:dos\s+mil|2\s+mil|2000)(?:\s+y)?(?:\s+(\d{1,3}|[a-z]+))?/g,(todo,sufijo)=>{
+        if(!sufijo) return "2000";
+        const n=Number(numPalabra(sufijo));
+        return Number.isInteger(n)&&n>=0&&n<=100?String(2000+n):todo;
     });
-    t = t.replace(/\btreinta y (uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b/g, (_, u) => String(30+numeros.indexOf(u)));
-    t = t.replace(/\b[a-z]+\b/g, w => numeros.includes(w) ? String(numeros.indexOf(w)) : meses.includes(w) ? String(meses.indexOf(w)+1) : w);
-    t = t.replace(/\b(de|del|el|ano|fecha|caducidad)\b/g," ").replace(/[.,/\-]/g," ").trim().replace(/\s+/g," ");
-    if(!/^\d{1,2} \d{1,4}(?: \d{2,4})?$/.test(t)) return null;
-    const partes = t.split(" ").map(Number);
-    let [dia, mes, anio] = partes.length === 3 ? partes : [null, ...partes];
-    if(anio < 100) anio += 2000;
-    if(anio < 2020 || anio > 2100 || mes < 1 || mes > 12) return null;
-    if(dia !== null){
-        const prueba = new Date(anio, mes-1, dia);
-        if(dia < 1 || prueba.getDate() !== dia || prueba.getMonth() !== mes-1) return null;
+    t=t.replace(/\b[a-z]+\b/g,w=>meses.includes(w)?String(meses.indexOf(w)+1):numPalabra(w));
+    // Dictados como «cero cinco, veintisiete» o «cero dos cero uno veintisiete».
+    t=t.replace(/\b0\s+(\d)\b/g,"0$1").trim();
+    if(!/^\d{1,2} \d{1,2}(?: \d{2}| \d{4})$/.test(t)&&!/^\d{1,2} (?:\d{2}|\d{4})$/.test(t)) return null;
+    const partes=t.split(" ").map(Number);
+    let [dia,mes,anio]=partes.length===3?partes:[null,...partes];
+    if(anio<100) anio+=2000;
+    if(anio<2020||anio>2100||mes<1||mes>12) return null;
+    if(dia!==null){
+        const prueba=new Date(anio,mes-1,dia);
+        if(dia<1||prueba.getDate()!==dia||prueba.getMonth()!==mes-1) return null;
     }
-    const mm = String(mes).padStart(2,"0");
-    const dd = dia === null ? "" : String(dia).padStart(2,"0");
-    return { precision: dia === null ? "mes" : "dia", iso: anio+"-"+mm+(dd ? "-"+dd : ""), mostrar: (dd ? dd+"/" : "")+mm+"/"+anio };
+    const mm=String(mes).padStart(2,"0"),dd=dia===null?"":String(dia).padStart(2,"0");
+    return {precision:dia===null?"mes":"dia",iso:anio+"-"+mm+(dd?"-"+dd:""),mostrar:(dd?dd+"/":"")+mm+"/"+anio};
 }
-
 function dictarFecha(){
     reiniciarVozFecha();
-    const box = document.getElementById("vozFechaBox");
-    const estado = document.getElementById("estadoFecha");
-    const detectada = document.getElementById("fechaDetectada");
+    const box=document.getElementById("vozFechaBox"),estado=document.getElementById("estadoFecha"),detectada=document.getElementById("fechaDetectada");
     box.classList.remove("oculto");
-    const Motor = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(!Motor){ estado.textContent = "Este navegador no permite dictar desde la aplicación. Introduce la fecha manualmente."; return; }
-    const voz = new Motor();
-    reconocimientoFecha = voz;
-    voz.lang = "es-ES";
-    voz.continuous = false;
-    voz.interimResults = false;
-    estado.textContent = "Escuchando… Di la fecha.";
-    voz.onresult = function(e){
-        if(reconocimientoFecha !== voz) return;
-        const texto = e.results[0][0].transcript;
-        const fecha = interpretarFechaVoz(texto);
-        estado.textContent = "He oído: " + texto;
-        if(!fecha){ detectada.textContent = "Fecha no reconocida. Repite o introdúcela manualmente."; return; }
-        document.getElementById("precisionFecha").value = fecha.precision;
+    const Motor=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Motor){estado.textContent="Este navegador no permite el dictado directo. Introduce la fecha manualmente.";return;}
+    let voz;
+    try{voz=new Motor();voz.lang="es-ES";voz.continuous=false;voz.interimResults=false;try{voz.maxAlternatives=5;}catch(e){}}
+    catch(e){estado.textContent="No se pudo iniciar el dictado. Introduce la fecha manualmente.";return;}
+    reconocimientoFecha=voz;
+    estado.textContent="Escuchando… Di la fecha.";
+    document.getElementById("btnDictar135").textContent="🎙️ Repetir dictado";
+    document.getElementById("detenerVoz135").classList.remove("oculto");
+    voz.onresult=function(e){
+        if(reconocimientoFecha!==voz) return;
+        const textos=[];
+        for(let i=Number(e.resultIndex)||0;i<e.results.length;i++){
+            const resultado=e.results[i];
+            if(resultado.isFinal===false) continue;
+            for(let j=0;j<resultado.length;j++) if(resultado[j]?.transcript) textos.push(resultado[j].transcript);
+        }
+        if(!textos.length) return;
+        let texto=textos[0],fecha=null;
+        for(const alternativa of textos){const interpretada=interpretarFechaVoz(alternativa);if(interpretada){texto=alternativa;fecha=interpretada;break;}}
+        finalizarVoz135("He oído: "+texto);
+        if(!fecha){detectada.textContent="Fecha no reconocida. Repite o introdúcela manualmente.";return;}
+        document.getElementById("precisionFecha").value=fecha.precision;
         cambiarPrecisionFecha();
-        document.getElementById(fecha.precision === "mes" ? "caducidadMes" : "caducidad").value = fecha.iso;
-        detectada.textContent = "Fecha: " + fecha.mostrar + ". Compruébala antes de guardar.";
+        document.getElementById(fecha.precision==="mes"?"caducidadMes":"caducidad").value=fecha.iso;
+        detectada.textContent="Fecha: "+fecha.mostrar+". Compruébala antes de guardar.";
     };
-    voz.onerror = function(){ if(reconocimientoFecha === voz) estado.textContent = "No se pudo usar el micrófono. Comprueba los permisos o introduce la fecha manualmente."; };
-    voz.onend = function(){ if(reconocimientoFecha === voz){ reconocimientoFecha = null; if(estado.textContent.startsWith("Escuchando")) estado.textContent = "No se ha detectado voz. Puedes repetir."; } };
-    try{ voz.start(); }catch(e){ reconocimientoFecha = null; estado.textContent = "No se pudo iniciar el dictado. Introduce la fecha manualmente."; }
+    voz.onerror=function(e){
+        if(reconocimientoFecha!==voz) return;
+        const mensajes={"no-speech":"No se ha detectado voz. Puedes repetir.","not-allowed":"No hay permiso de micrófono. Introduce la fecha manualmente.","service-not-allowed":"El navegador no permite el dictado. Introduce la fecha manualmente.","audio-capture":"No se pudo acceder al micrófono.","network":"El servicio de dictado no está disponible. Puedes repetir o escribir la fecha."};
+        finalizarVoz135(mensajes[e?.error]||"No se pudo completar el dictado. Puedes repetir o introducir la fecha manualmente.");
+    };
+    voz.onend=function(){if(reconocimientoFecha===voz) finalizarVoz135("No se ha detectado una fecha. Puedes repetir.");};
+    plazoVoz135=setTimeout(()=>{
+        if(reconocimientoFecha===voz) finalizarVoz135("No se recibió una respuesta en 10 segundos. Puedes repetir o introducir la fecha manualmente.");
+    },10000);
+    try{voz.start();}catch(e){if(reconocimientoFecha===voz) finalizarVoz135("No se pudo iniciar el dictado. Introduce la fecha manualmente.");}
 }
+for(const id of ["caducidad","caducidadMes","precisionFecha"]){
+    for(const evento of ["focus","input","change"]){
+        document.getElementById(id).addEventListener(evento,()=>{
+            if(reconocimientoFecha) reiniciarVozFecha();
+        });
+    }
+}
+window.addEventListener("pagehide",()=>{if(reconocimientoFecha) reiniciarVozFecha();});
 
 document
     .getElementById("nombreLoc")
@@ -1984,11 +2104,7 @@ function abrirAltaCompra(clave){
     }
 }
 
-// Lector de consumo separado: no se modifica el lector de altas de la v12.
-let lectorConsumo=null;
-let inicioLectorConsumo=null;
-let cierreLectorConsumo=null;
-let turnoConsumo=0;
+// Lector de consumo: comparte configuración de cámara, conserva su propio flujo de búsqueda.
 function abrirConsumo(){
     pant("consumir");
     document.getElementById("codigoConsumo").value="";
@@ -1996,46 +2112,16 @@ function abrirConsumo(){
     document.getElementById("resultadosConsumo").replaceChildren();
 }
 async function iniciarEscanerConsumo(){
-    if(lectorConsumo || cierreLectorConsumo) return;
-    const box=document.getElementById("scannerConsumoBox"), estado=document.getElementById("estadoConsumo");
-    box.classList.remove("oculto");
-    estado.textContent="Abriendo cámara…";
-    const turno=++turnoConsumo;
-    let leido=false;
-    try{
-        const lector=new Html5Qrcode("readerConsumo");
-        lectorConsumo=lector;
-        inicioLectorConsumo=lector.start({facingMode:"environment"},{fps:10,qrbox:{width:280,height:140},aspectRatio:1.777778},async codigo=>{
-            if(leido || turno!==turnoConsumo || lectorConsumo!==lector) return;
-            leido=true;
-            document.getElementById("codigoConsumo").value=codigo;
-            await cerrarEscanerConsumo();
-            if(!document.getElementById("consumir").classList.contains("oculto")) buscarCodigoConsumo();
-        },()=>{});
-        await inicioLectorConsumo;
-        if(turno===turnoConsumo && !leido) estado.textContent="Apunta al código de barras.";
-    }catch(error){
-        if(turno===turnoConsumo){
-            estado.textContent="No se pudo abrir la cámara. Comprueba el permiso o escribe el código.";
-            await cerrarEscanerConsumo();
-        }
-    }
+    await comenzarCamara135("consumo",async codigo=>{
+        document.getElementById("codigoConsumo").value=codigo;
+        await cerrarEscanerConsumo();
+        if(!document.getElementById("consumir").classList.contains("oculto")) buscarCodigoConsumo();
+    });
 }
 async function cerrarEscanerConsumo(){
-    const box=document.getElementById("scannerConsumoBox");
-    box.classList.add("oculto");
-    ++turnoConsumo;
-    if(cierreLectorConsumo) return cierreLectorConsumo;
-    if(!lectorConsumo) return;
-    const lector=lectorConsumo, inicio=inicioLectorConsumo;
-    lectorConsumo=null; inicioLectorConsumo=null;
-    cierreLectorConsumo=(async ()=>{
-        try{await inicio; await lector.stop();}catch(e){}
-        try{await lector.clear();}catch(e){}
-    })();
-    await cierreLectorConsumo;
-    cierreLectorConsumo=null;
+    await cerrarCamara135("consumo");
 }
+
 async function buscarCodigoConsumoManual(){
     await cerrarEscanerConsumo();
     if(!document.getElementById("consumir").classList.contains("oculto")) buscarCodigoConsumo();

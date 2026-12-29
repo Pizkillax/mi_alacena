@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Mi Alacena</title>
-    <meta id="versionAlacena" name="mi-alacena-version" content="13.3.1">
+    <meta id="versionAlacena" name="mi-alacena-version" content="13.4">
 
     <style>
         *{box-sizing:border-box}
@@ -402,6 +402,11 @@
         #dialogCopia133 #estadoCopia133:empty{display:none}
         #dialogCopia133 #cerrarCopia133{display:block;margin:10px auto 0}
         #dialogCopia133 #opcionesRestaurar134{border-top:1px solid #e3e1d8;margin-top:12px;padding-top:8px}
+        /* v13.4: acciones destructivas discretas */
+        .accion-vaciado135{color:#a34848;font-weight:600;min-height:44px}
+        .confirmar-vaciado135{background:#a34848;color:white}
+        #dialogVaciado135{max-height:calc(100% - 32px);overflow:auto}
+        #dialogVaciado135 #estadoVaciado135:empty{display:none}
     </style>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -545,6 +550,7 @@
         <input id="buscarArmario" class="buscador" type="search" placeholder="Buscar en este armario…" aria-label="Buscar en este armario" oninput="mostrarProductosLocalizacion()">
         <div class="filtros-v131">
             <label class="filtro-agotados"><input type="checkbox" id="mostrarAgotadosArmario" checked onchange="cambiarMostrarAgotados(this.checked)"> Mostrar sin existencias</label>
+            <button type="button" id="btnVaciarArmario135" class="boton-texto accion-vaciado135" onclick="abrirVaciado135()">Vaciar armario</button>
         </div>
         <div id="listaProd"></div>
     </section>
@@ -657,6 +663,7 @@
             <button type="button" onclick="document.getElementById('dialogAjustesInicio').close();buscarActualizacionAlacena()"><svg class="icono-inicio" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-13.6-5.7L4 8m0-4v4h4M4 13a8 8 0 0 0 13.6 5.7L20 16m0 4v-4h-4"/></svg><span>Buscar actualizaciones</span><svg class="icono-inicio" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         </div>
         <button type="button" class="grande" onclick="abrirCopiaV133()">Copia de seguridad</button>
+        <button type="button" class="boton-texto accion-vaciado135" onclick="abrirVaciado135(true)">Restablecer aplicación</button>
         <button type="button" class="grande secundario" onclick="document.getElementById('dialogAjustesInicio').close()">Cerrar</button>
     </dialog>
     <dialog id="dialogGestionArmarios">
@@ -672,6 +679,16 @@
         <button type="button" class="grande secundario" onclick="document.getElementById('dialogGestionArmarios').close()">Cerrar</button>
     </dialog>
 
+    <dialog id="dialogVaciado135">
+        <h2 id="tituloVaciado135">Vaciar armario</h2>
+        <p id="textoVaciado135" class="sub"></p>
+        <p class="compra-detalle">Se guardará una copia de recuperación automáticamente antes de borrar nada.</p>
+        <p id="estadoVaciado135" class="mensaje-error" role="status" aria-live="polite"></p>
+        <div class="acciones-dialogo">
+            <button type="button" id="cancelarVaciado135" class="secundario" onclick="document.getElementById('dialogVaciado135').close()">Cancelar</button>
+            <button type="button" id="confirmarVaciado135" class="confirmar-vaciado135" onclick="confirmarVaciado135()">Vaciar armario</button>
+        </div>
+    </dialog>
     <dialog id="dialogCopia133">
         <h2>Copia de seguridad</h2>
         <button id="guardarCopia133" class="grande" type="button" onclick="guardarCopiaDirecta134()">Guardar copia</button>
@@ -1080,6 +1097,7 @@ function abrirLoc(nombre){
 
 function mostrarProductosLocalizacion(modo="armario"){
 
+    if(modo==="armario")document.getElementById("btnVaciarArmario135").classList.toggle("oculto",!productos.some(p=>p.localizacion===localizacionAbierta));
     let lista = document.getElementById(modo === "general" ? "resultadosGeneral" : modo === "consumo" ? "resultadosConsumo" : "listaProd");
     let consulta = normalizarBusqueda(document.getElementById(modo === "general" ? "buscarGeneral" : "buscarArmario").value);
     let codigo = document.getElementById("codigoConsumo").value.trim();
@@ -1178,7 +1196,7 @@ function mostrarProductosLocalizacion(modo="armario"){
         if(regla && regla.min !== null && regla.max !== null){
             const stock = document.createElement("div");
             stock.className = "compra-detalle";
-            stock.textContent = "Mín. " + regla.min + " · Máx. " + regla.max;
+            stock.textContent = "Mín. " + regla.min + " · Máx. " + regla.max + (regla.pausaVaciado135?" · Recuento pendiente":"");
             info.appendChild(stock);
         }
 
@@ -1682,8 +1700,24 @@ function reconciliarCompra(){
         if(grupo.length) r.nombre = grupo[0].nombre;
         if(!grupo.length){
             r.min = null; r.max = null; r.activo = false;
+            delete r.pausaVaciado135;
         }
         const stock = stockGrupo(clave);
+        if(r.pausaVaciado135){
+            const pausa=r.pausaVaciado135;
+            if(r.min===null||r.max===null||!enteroV133(r.min)||!enteroV133(r.max)||r.max<r.min||
+                !enteroV133(pausa.stock)||!enteroV133(pausa.auto)||stock<pausa.stock||stock>=r.max){
+                delete r.pausaVaciado135;
+            }else{
+                pausa.auto=Math.max(0,pausa.auto-(stock-pausa.stock));
+                pausa.stock=stock;
+                r.activo=pausa.auto>0;
+                // Un nuevo recuento reduce el pedido anterior, pero no
+                // crea otro. Reactiva las reglas al volver sobre el mínimo.
+                if(pausa.auto===0&&stock>r.min)delete r.pausaVaciado135;
+                else return;
+            }
+        }
         if(r.min === null || r.max === null || !Number.isInteger(r.min) || !Number.isInteger(r.max) || r.max < r.min){
             r.activo = false;
         }else if(stock >= r.max){
@@ -1703,7 +1737,7 @@ function necesidadCompra(clave){
     const r=estadoCompra[clave];
     if(!r) return {stock:stockGrupo(clave),auto:0,total:0,pendiente:0,compradas:0};
     const stock=stockGrupo(clave);
-    const auto=r.activo ? Math.max(0,r.max-stock) : 0;
+    const auto=r.pausaVaciado135 ? Math.min(r.pausaVaciado135.auto,Math.max(0,r.max-stock)) : r.activo ? Math.max(0,r.max-stock) : 0;
     const total=Math.max(auto,r.manual || 0);
     const compradas=r.compradas || 0;
     return {stock,auto,total,pendiente:Math.max(0,total-compradas),compradas};
@@ -1744,6 +1778,7 @@ function guardarReglaStock(){
     if(!claveReglaEditada || !productosGrupo(claveReglaEditada).length) return;
     cancelarDeshacer();
     const r=obtenerRegla(claveReglaEditada);
+    delete r.pausaVaciado135;
     r.min=min==="" ? null : minN;
     r.max=max==="" ? null : maxN;
     saveProd();
@@ -1790,6 +1825,7 @@ function retirarLote(producto,lote){
     cancelarDeshacer();
     const clave=claveProducto(producto);
     ultimaRetirada={producto,caducidad:lote.caducidad || "",clave,activo:estadoCompra[clave]?.activo || false};
+    if(estadoCompra[clave]?.pausaVaciado135)ultimaRetirada.pausaVaciado135={...estadoCompra[clave].pausaVaciado135};
     lote.cantidad--;
     producto.lotes=producto.lotes.filter(l=>l.cantidad>0);
     if(!producto.lotes.length) producto.lotes.push({cantidad:0,caducidad:""});
@@ -1815,7 +1851,10 @@ function deshacerRetirada(){
     const l=p.lotes.find(l=>l.caducidad===u.caducidad);
     if(l) l.cantidad++;
     else p.lotes.push({cantidad:1,caducidad:u.caducidad});
-    if(estadoCompra[u.clave]) estadoCompra[u.clave].activo=u.activo;
+    if(estadoCompra[u.clave]){
+        estadoCompra[u.clave].activo=u.activo;
+        if(u.pausaVaciado135)estadoCompra[u.clave].pausaVaciado135=u.pausaVaciado135;
+    }
     saveProd();
     guardarEstadoCompra();
     refrescarVista();
@@ -2810,6 +2849,8 @@ function validarCopiaV133(c){
             typeof r.activo!=="boolean"||!enteroV133(r.manual)||!enteroV133(r.compradas)||
             (r.min!==null&&!enteroV133(r.min))||(r.max!==null&&!enteroV133(r.max))||
             ((r.min===null)!==(r.max===null))||(r.min!==null&&r.max<r.min))fallo();
+        if(r.pausaVaciado135!==undefined&&(!objetoV133(r.pausaVaciado135)||
+            !enteroV133(r.pausaVaciado135.auto)||!enteroV133(r.pausaVaciado135.stock)))fallo();
     }
     const vistos=new Set();
     for(const par of c.fotos){
@@ -3188,6 +3229,99 @@ async function guardarEdicionV133(){
     }catch(e){error.textContent="No se guardaron los cambios. "+e.message;}
     finally{if(bloqueado){bloquearEdicionV133(false);refrescarVista();}if(ok)error.textContent="";}
 }
+// v13.4: vaciado administrativo, no consumo. La copia de recuperación
+// usa el mismo almacén y flujo de restauración ya probados en v13.3.1.
+let objetivoVaciado135=null;
+function abrirVaciado135(total=false){
+    if(operacionV133)return;
+    const nombre=total?null:localizacionAbierta;
+    if(!total&&(!nombre||!localizaciones.includes(nombre)))return;
+    const afectados=total?productos:productos.filter(p=>p.localizacion===nombre);
+    if(!total&&!afectados.length)return;
+    objetivoVaciado135={total,nombre};
+    el133("tituloVaciado135").textContent=total?"Restablecer aplicación":"Vaciar armario";
+    el133("textoVaciado135").textContent=total?
+        "Se borrarán todos los armarios, productos, fotografías, caducidades y compras. La aplicación quedará sin inventario.":
+        'Se retirarán '+afectados.length+' fichas de "'+nombre+'" ('+afectados.reduce((s,p)=>s+totalProducto(p),0)+' unidades). El armario y las demás localizaciones se conservarán.';
+    el133("confirmarVaciado135").textContent=total?"Restablecer todo":"Vaciar armario";
+    el133("estadoVaciado135").textContent="";
+    if(total)el133("dialogAjustesInicio").close();
+    el133("dialogVaciado135").showModal();
+}
+function datosVaciado135(previa,objetivo){
+    if(objetivo.total)return {localizaciones:[],productos:[],compras:{},mostrarAgotados:true,fotos:[]};
+    const nombre=objetivo.nombre;
+    const afectados=previa.productos.filter(p=>p.localizacion===nombre);
+    const restantes=previa.productos.filter(p=>p.localizacion!==nombre);
+    const compras=clonarV133(previa.compras);
+    const claves=new Set(afectados.map(claveProducto));
+    for(const clave of claves){
+        const r=compras[clave];
+        if(!r)continue;
+        const grupo=restantes.filter(p=>claveProducto(p)===clave);
+        if(!grupo.length){
+            // La referencia deja de formar parte del inventario. Se retiran
+            // sus reglas automáticas, pero no sus compras/peticiones manuales.
+            delete r.pausaVaciado135;
+            r.min=r.max=null;r.activo=false;
+            if(!r.manual&&!r.compradas)delete compras[clave];
+            continue;
+        }
+        const stock=grupo.reduce((s,p)=>s+totalProducto(p),0);
+        const eliminado=afectados.filter(p=>claveProducto(p)===clave).reduce((s,p)=>s+totalProducto(p),0);
+        if(!eliminado||r.min===null||r.max===null||!enteroV133(r.min)||!enteroV133(r.max)||r.max<r.min)continue;
+        const autoAntes=necesidadCompra(clave).auto;
+        const autoNormal=stock>=r.max?0:(r.activo||stock<=r.min)?Math.max(0,r.max-stock):0;
+        // Congela únicamente el aumento que causaría este vaciado.
+        // Las peticiones que ya existían conservan su importe anterior.
+        if(autoNormal>autoAntes||r.pausaVaciado135){
+            r.pausaVaciado135={stock,auto:autoAntes};
+            r.activo=autoAntes>0;
+        }
+    }
+    return {localizaciones:previa.localizaciones,productos:restantes,compras,mostrarAgotados:previa.mostrarAgotados,fotos:null};
+}
+async function confirmarVaciado135(){
+    if(!objetivoVaciado135||operacionV133)return;
+    const objetivo=objetivoVaciado135;
+    const {total,nombre}=objetivo;
+    if(!total&&(!localizaciones.includes(nombre)||localizacionAbierta!==nombre))return;
+    operacionV133=true;
+    el133("confirmarVaciado135").disabled=el133("cancelarVaciado135").disabled=true;
+    el133("estadoVaciado135").textContent="Guardando copia de recuperación…";
+    let ok=false;
+    try{
+        if(total)invalidarFotosV133();
+        const previa=await construirCopiaV133();
+        if(total&&!previa.localizaciones.length&&!previa.productos.length&&!Object.keys(previa.compras).length&&!previa.fotos.length){
+            el133("estadoVaciado135").textContent="La aplicación ya está vacía.";
+            return;
+        }
+        const datos=datosVaciado135(previa,objetivo);
+        // No borrar nada sin una copia completa y persistente.
+        await guardarSeguridad134(previa);
+        copiaPreviaV133=previa;
+        el133("estadoVaciado135").textContent=total?"Restableciendo…":"Vaciando armario…";
+        // Fotos compartidas y de productos retirados se conservan al vaciar
+        // un armario: permiten reconocerlos al volver a introducirlos.
+        // El restablecimiento global sí borra todo el almacén activo de fotos.
+        await aplicarDatosV133(datos,datos.fotos);
+        copiaPreparadaV133=null;
+        ok=true;
+        objetivoVaciado135=null;
+        el133("dialogVaciado135").close();
+    }catch(e){el133("estadoVaciado135").textContent="No se completó el borrado. "+e.message;}
+    finally{
+        operacionV133=false;
+        el133("confirmarVaciado135").disabled=el133("cancelarVaciado135").disabled=false;
+        if(ok){
+            if(total){el133("buscarGeneral").value="";el133("buscarArmario").value="";inicio();}
+            else abrirLoc(nombre);
+        }else refrescarVista();
+    }
+}
+el133("dialogVaciado135").addEventListener("cancel",e=>{if(operacionV133)e.preventDefault();});
+
 ["dialogEditar133","dialogCopia133"].forEach(id=>el133(id).addEventListener("cancel",e=>{if(operacionV133)e.preventDefault();}));
 
 montarCantidadesTactiles();
